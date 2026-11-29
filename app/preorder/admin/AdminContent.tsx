@@ -68,6 +68,8 @@ function AdminContent() {
   const [images, setImages] = useState<ImgPair[]>([])
   const [fileKey, setFileKey] = useState(0)
   const [compressing, setCompressing] = useState(false)
+  const [lineNotifying, setLineNotifying] = useState<Record<string, boolean>>({})
+  const [lineNotifyDone, setLineNotifyDone] = useState<Record<string, boolean>>({})
 
   const loadProducts = useCallback(async () => {
     const res = await fetch(`/api/preorder-products?key=${ADMIN_KEY}`)
@@ -306,6 +308,7 @@ function AdminContent() {
                         <th className="text-center px-3 py-3">วางจำหน่าย</th>
                         <th className="text-center px-3 py-3">สั่งแล้ว</th>
                         <th className="text-center px-3 py-3">สถานะ</th>
+                        <th className="text-center px-3 py-3">แจ้งไลน์</th>
                         <th className="text-center px-3 py-3">จัดการ</th>
                       </tr>
                     </thead>
@@ -339,6 +342,24 @@ function AdminContent() {
                             <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${p.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                               {p.is_active ? 'เปิด' : 'ปิด'}
                             </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <button
+                              disabled={lineNotifying[p.id]}
+                              onClick={async () => {
+                                setLineNotifying((s) => ({ ...s, [p.id]: true }))
+                                setLineNotifyDone((s) => ({ ...s, [p.id]: false }))
+                                try {
+                                  const r = await fetch(`/api/preorder-products/${p.id}/notify-line`, { method: 'POST' })
+                                  if (r.ok) setLineNotifyDone((s) => ({ ...s, [p.id]: true }))
+                                  else alert('ส่งไลน์ไม่สำเร็จ กรุณาลองใหม่')
+                                } catch { alert('เกิดข้อผิดพลาด') }
+                                finally { setLineNotifying((s) => ({ ...s, [p.id]: false })) }
+                              }}
+                              className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${lineNotifyDone[p.id] ? 'bg-green-100 text-green-700' : 'bg-[#1E3A5F] text-white hover:bg-[#1E3A5F]/80'} disabled:opacity-50`}
+                            >
+                              {lineNotifying[p.id] ? '...' : lineNotifyDone[p.id] ? '✓ ส่งแล้ว' : '📢 แจ้งไลน์'}
+                            </button>
                           </td>
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center gap-1">
