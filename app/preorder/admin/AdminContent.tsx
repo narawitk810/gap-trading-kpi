@@ -2,7 +2,6 @@
 import { useState, useEffect, useCallback, Suspense } from 'react'
 
 const ADMIN_KEY = 'GAPtrading2024admin'
-const PAGE_PASSWORD = 'admin12345'
 
 interface Product {
   id: string
@@ -54,10 +53,6 @@ function parseImages(raw: string): ImgPair[] {
 }
 
 function AdminContent() {
-  const [authed, setAuthed] = useState(false)
-  const [passwordInput, setPasswordInput] = useState('')
-  const [passwordError, setPasswordError] = useState('')
-
   const [tab, setTab] = useState<'products' | 'orders'>('products')
   const [products, setProducts] = useState<Product[]>([])
   const [orders, setOrders] = useState<Order[]>([])
@@ -74,14 +69,6 @@ function AdminContent() {
   const [fileKey, setFileKey] = useState(0)
   const [compressing, setCompressing] = useState(false)
 
-  function handleLogin() {
-    if (passwordInput === PAGE_PASSWORD) {
-      setAuthed(true)
-    } else {
-      setPasswordError('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่')
-    }
-  }
-
   const loadProducts = useCallback(async () => {
     const res = await fetch(`/api/preorder-products?key=${ADMIN_KEY}`)
     if (res.ok) setProducts(await res.json())
@@ -96,14 +83,12 @@ function AdminContent() {
   }, [filterProductId])
 
   useEffect(() => {
-    if (!authed) return
     Promise.all([loadProducts(), loadOrders()]).finally(() => setLoading(false))
-  }, [authed, loadProducts, loadOrders])
+  }, [loadProducts, loadOrders])
 
   useEffect(() => {
-    if (!authed) return
     loadOrders()
-  }, [filterProductId, authed, loadOrders])
+  }, [filterProductId, loadOrders])
 
   function compressToDataURL(img: HTMLImageElement, maxPx: number, quality: number): string {
     let { width, height } = img
@@ -259,36 +244,6 @@ function AdminContent() {
       if (o.status !== 'cancelled') byProduct[o.product_id] = (byProduct[o.product_id] || 0) + o.quantity
     })
     return byProduct
-  }
-
-  // หน้าใส่รหัสผ่าน
-  if (!authed) {
-    return (
-      <div className="min-h-screen bg-[#F5F6F8] flex items-center justify-center px-4">
-        <div className="bg-white rounded-2xl p-8 shadow-sm max-w-sm w-full space-y-4">
-          <p className="text-4xl text-center">🔒</p>
-          <p className="font-bold text-[#1E3A5F] text-lg text-center">Pre-Order Admin</p>
-          <p className="text-sm text-gray-400 text-center">กรุณาใส่รหัสผ่านเพื่อเข้าใช้งาน</p>
-          <div>
-            <input
-              type="password"
-              placeholder="ใส่รหัสผ่าน"
-              value={passwordInput}
-              onChange={(e) => { setPasswordInput(e.target.value); setPasswordError('') }}
-              onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-              className={`w-full border rounded-xl px-3 py-3 text-sm outline-none focus:border-[#1E3A5F] transition-colors ${passwordError ? 'border-[#DC2626]' : 'border-[#E2E8F0]'}`}
-            />
-            {passwordError && <p className="text-xs text-[#DC2626] mt-1.5">{passwordError}</p>}
-          </div>
-          <button
-            onClick={handleLogin}
-            className="w-full bg-[#1E3A5F] text-white font-bold py-3 rounded-xl active:opacity-80 transition-opacity"
-          >
-            เข้าสู่ระบบ
-          </button>
-        </div>
-      </div>
-    )
   }
 
   if (loading) {
