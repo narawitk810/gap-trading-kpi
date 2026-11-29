@@ -532,10 +532,10 @@ function AdminContent() {
                   className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1E3A5F]" placeholder="0" />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#374151] mb-1">จำนวน stock ที่เปิดพรี <span className="text-gray-400 font-normal">(สำหรับพนักงานจอง)</span></label>
+              <div className="bg-[#1E3A5F]/8 border border-[#1E3A5F]/20 rounded-2xl p-3">
+                <label className="block text-sm font-bold text-[#1E3A5F] mb-2">📦 จำนวน stock ที่เปิดพรี <span className="text-xs font-normal text-[#1E3A5F]/60">(สำหรับพนักงานจอง)</span></label>
                 <input type="number" min="0" value={form.stock_qty} onChange={(e) => setForm((p) => ({ ...p, stock_qty: e.target.value }))}
-                  className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1E3A5F]" placeholder="0" />
+                  className="w-full border border-[#1E3A5F]/30 bg-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F]" placeholder="0" />
               </div>
 
               <div>
