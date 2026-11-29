@@ -405,9 +405,9 @@ function ExtraDataSection({ entry }: { entry: KPIEntry }) {
   return null
 }
 
-interface PreorderProduct { id: string; name: string; description: string; price: number; close_date: string; release_date: string; sku: string; max_qty: number; image_data: string; is_active: number }
+interface PreorderProduct { id: string; name: string; description: string; price: number; close_date: string; release_date: string; sku: string; max_qty: number; stock_qty: number; image_data: string; is_active: number }
 interface PreorderOrder { id: string; product_id: string; nickname: string; quantity: number; phone: string; note: string; status: string; created_at: string }
-interface PreorderFormData { id?: string; name: string; description: string; price: string; close_date: string; release_date: string; sku: string; max_qty: string; image_data: string }
+interface PreorderFormData { id?: string; name: string; description: string; price: string; close_date: string; release_date: string; sku: string; max_qty: string; stock_qty: string; image_data: string }
 
 function compressImage(file: File): Promise<string> {
   return new Promise((resolve) => {
@@ -5884,7 +5884,7 @@ export default function AdminDashboard() {
             <div className="py-16 text-center text-gray-400 text-sm">กำลังโหลด...</div>
           ) : preorderSubTab === 'products' ? (
             <div className="space-y-3">
-              <button onClick={() => { setPreorderForm({ name: '', description: '', price: '', close_date: '', release_date: '', sku: '', max_qty: '0', image_data: '' }); setPreorderImages([]); setPreorderFileKey(0); setPreorderFormErrors({}); setPreorderSaveError('') }}
+              <button onClick={() => { setPreorderForm({ name: '', description: '', price: '', close_date: '', release_date: '', sku: '', max_qty: '0', stock_qty: '0', image_data: '' }); setPreorderImages([]); setPreorderFileKey(0); setPreorderFormErrors({}); setPreorderSaveError('') }}
                 className="w-full bg-[#1E3A5F] text-white font-bold py-3 rounded-2xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity">
                 + เพิ่มสินค้า Pre-Order
               </button>
@@ -5946,7 +5946,7 @@ export default function AdminDashboard() {
                               </td>
                               <td className="px-3 py-2.5 text-center whitespace-nowrap">
                                 <div className="flex items-center justify-center gap-1">
-                                  <button onClick={() => { setPreorderForm({ id: p.id, name: p.name, description: p.description, price: String(p.price), close_date: p.close_date, release_date: p.release_date || '', sku: p.sku || '', max_qty: String(p.max_qty), image_data: p.image_data }); setPreorderImages(parsePreorderImages(p.image_data)); setPreorderFileKey(0); setPreorderFormErrors({}); setPreorderSaveError('') }}
+                                  <button onClick={() => { setPreorderForm({ id: p.id, name: p.name, description: p.description, price: String(p.price), close_date: p.close_date, release_date: p.release_date || '', sku: p.sku || '', max_qty: String(p.max_qty), stock_qty: String(p.stock_qty ?? 0), image_data: p.image_data }); setPreorderImages(parsePreorderImages(p.image_data)); setPreorderFileKey(0); setPreorderFormErrors({}); setPreorderSaveError('') }}
                                     className="text-xs font-semibold text-[#1E3A5F] px-2.5 py-1 rounded-lg hover:bg-[#1E3A5F]/5 transition-colors">แก้ไข</button>
                                   <button onClick={async () => {
                                     await fetch(`/api/preorder-products/${p.id}?key=${ADMIN_KEY}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active: p.is_active ? 0 : 1 }) })
@@ -6084,6 +6084,14 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
+                  <div className="bg-[#1E3A5F] rounded-2xl p-3">
+                    <label className="block text-sm font-bold text-white mb-2">📦 จำนวน stock ที่เปิดพรี <span className="text-xs font-normal text-white/70">(สำหรับพนักงานจอง)</span></label>
+                    <input type="number" min="0" value={preorderForm.stock_qty}
+                      onChange={(e) => setPreorderForm((p) => p && ({ ...p, stock_qty: e.target.value }))}
+                      className="w-full border border-white/30 bg-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-white"
+                      placeholder="0" />
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold text-[#374151] mb-1.5">วันปิดรับออเดอร์ <span className="text-[#DC2626]">*</span></label>
                     <input type="date" value={preorderForm.close_date}
@@ -6141,7 +6149,7 @@ export default function AdminDashboard() {
                     setPreorderSaving(true)
                     setPreorderSaveError('')
                     try {
-                      const body = { name: preorderForm.name.trim(), description: preorderForm.description.trim(), price: Number(preorderForm.price), close_date: preorderForm.close_date, release_date: preorderForm.release_date.trim(), sku: preorderForm.sku.trim(), max_qty: Number(preorderForm.max_qty) || 0, image_data: preorderImages.length > 0 ? JSON.stringify(preorderImages) : '' }
+                      const body = { name: preorderForm.name.trim(), description: preorderForm.description.trim(), price: Number(preorderForm.price), close_date: preorderForm.close_date, release_date: preorderForm.release_date.trim(), sku: preorderForm.sku.trim(), max_qty: Number(preorderForm.max_qty) || 0, stock_qty: Number(preorderForm.stock_qty) || 0, image_data: preorderImages.length > 0 ? JSON.stringify(preorderImages) : '' }
                       const url = preorderForm.id ? `/api/preorder-products/${preorderForm.id}?key=${ADMIN_KEY}` : `/api/preorder-products?key=${ADMIN_KEY}`
                       const res = await fetch(url, { method: preorderForm.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
                       const data = await res.json()
