@@ -5,21 +5,28 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   await ensureSchema()
   const db = getDb()
   const result = await db.execute({ sql: 'SELECT image_data FROM preorder_products WHERE id=?', args: [params.id] })
-  if (!result.rows[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (!result.rows[0]) return new Response(null, { status: 404 })
 
   const raw = result.rows[0].image_data as string
-  if (!raw) return NextResponse.json({ error: 'No image' }, { status: 404 })
+  if (!raw) return new Response(null, { status: 404 })
 
   try {
+    // image_data คือ JSON array ของ ImgPair: [{"t":"data:...", "f":"data:..."}]
     const imgs = JSON.parse(raw)
-    const first = Array.isArray(imgs) ? (imgs[0] ?? '') : raw
-    const base64Str: string = typeof first === 'string' ? first : (first.f ?? first.t ?? '')
-    const dataStr = base64Str.replace(/^data:image\/\w+;base64,/, '')
-    const buf = Buffer.from(dataStr, 'base64')
-    return new NextResponse(buf, {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' },
+    const first = Array.isArray(imgs) ? imgs[0] : null
+    if (!first) return new Response(null, { status: 404 })
+
+    // ใช้รูปเต็ม (f) เหมือนตอนแสดงในระบบ
+    const dataUri: string = typeof first === 'string' ? first : (first.f ?? first.t ?? '')
+    if (!dataUri.startsWith('data:')) return new Response(null, { status: 404 })
+
+    // pattern เดียวกับ hr-report / live-manager-report
+    const [header, base64] = dataUri.split(',')
+    const contentType = header.replace('data:', '').replace(';base64', '')
+    return new Response(Buffer.from(base64, 'base64'), {
+      headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=86400' },
     })
   } catch {
-    return NextResponse.json({ error: 'Invalid image' }, { status: 500 })
+    return new Response(null, { status: 500 })
   }
 }

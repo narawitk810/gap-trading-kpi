@@ -1,12 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb, ensureSchema } from '@/lib/db'
 
+const BASE_URL = 'https://gap-trading-kpi.vercel.app'
+
 function fmt(d: string) {
   if (!d) return ''
   if (d === '~2m') return 'ไม่แน่นอน รอประมาณ 2 เดือน'
   if (d === '~3m') return 'ไม่แน่นอน รอประมาณ 3 เดือน'
   if (d === '~4m') return 'ไม่แน่นอน รอประมาณ 4 เดือน'
   return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+function hasImage(imageData: string): boolean {
+  if (!imageData) return false
+  try {
+    const imgs = JSON.parse(imageData)
+    const first = Array.isArray(imgs) ? imgs[0] : null
+    if (!first) return false
+    const dataUri: string = typeof first === 'string' ? first : (first.f ?? first.t ?? '')
+    return dataUri.startsWith('data:')
+  } catch { return false }
 }
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -24,10 +37,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   const groupId = process.env.LINE_GROUP_ID_LIVE
   if (!token || !groupId) return NextResponse.json({ error: 'LINE config missing' }, { status: 500 })
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || `https://${process.env.VERCEL_URL || 'gap-trading-kpi.vercel.app'}`
-  const imageUrl = `${baseUrl}/api/preorder-products/${params.id}/image`
-
-  const lines = [
+  const text = [
     '🛍️ เปิด Pre-Order แล้ว!',
     '',
     `📦 ${p.name}`,
@@ -39,12 +49,13 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
     '👉 สั่งจองได้ที่ระบบ KPI → Pre-Order',
   ].filter(Boolean).join('\n')
 
-  const messages = p.image_data
+  const imageUrl = `${BASE_URL}/api/preorder-products/${params.id}/image`
+  const messages = hasImage(p.image_data)
     ? [
         { type: 'image', originalContentUrl: imageUrl, previewImageUrl: imageUrl },
-        { type: 'text', text: lines },
+        { type: 'text', text },
       ]
-    : [{ type: 'text', text: lines }]
+    : [{ type: 'text', text }]
 
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
