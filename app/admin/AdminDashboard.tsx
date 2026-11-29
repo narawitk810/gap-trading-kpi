@@ -6102,9 +6102,24 @@ export default function AdminDashboard() {
 
                   <div>
                     <label className="block text-xs font-semibold text-[#374151] mb-1.5">วันวางจำหน่าย</label>
-                    <input type="date" value={preorderForm.release_date}
-                      onChange={(e) => setPreorderForm((p) => p && ({ ...p, release_date: e.target.value }))}
-                      className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F]" />
+                    {!['~2m','~3m','~4m'].includes(preorderForm.release_date) && (
+                      <input type="date" value={preorderForm.release_date}
+                        onChange={(e) => setPreorderForm((p) => p && ({ ...p, release_date: e.target.value }))}
+                        className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F] mb-2" />
+                    )}
+                    <div className="space-y-1.5 mt-1">
+                      {(['~2m','~3m','~4m'] as const).map((val) => {
+                        const label = val === '~2m' ? 'ไม่แน่นอน รอประมาณ 2 เดือน' : val === '~3m' ? 'ไม่แน่นอน รอประมาณ 3 เดือน' : 'ไม่แน่นอน รอประมาณ 4 เดือน'
+                        return (
+                          <label key={val} className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={preorderForm.release_date === val}
+                              onChange={() => setPreorderForm((p) => p && ({ ...p, release_date: p.release_date === val ? '' : val }))}
+                              className="w-4 h-4 accent-[#1E3A5F]" />
+                            <span className="text-xs text-gray-600">{label}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
                   </div>
 
                   <div>

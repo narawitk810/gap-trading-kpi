@@ -528,8 +528,23 @@ function AdminContent() {
 
               <div className="bg-[#1E3A5F]/8 border border-[#1E3A5F]/20 rounded-2xl p-3">
                 <label className="block text-sm font-bold text-[#1E3A5F] mb-2">📅 วันวางจำหน่าย</label>
-                <input type="date" value={form.release_date} onChange={(e) => setForm((p) => ({ ...p, release_date: e.target.value }))}
-                  className="w-full border border-[#1E3A5F]/30 bg-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F]" />
+                {!['~2m','~3m','~4m'].includes(form.release_date) && (
+                  <input type="date" value={form.release_date} onChange={(e) => setForm((p) => ({ ...p, release_date: e.target.value }))}
+                    className="w-full border border-[#1E3A5F]/30 bg-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F] mb-2" />
+                )}
+                <div className="space-y-1.5 mt-1">
+                  {(['~2m','~3m','~4m'] as const).map((val) => {
+                    const lbl = val === '~2m' ? 'ไม่แน่นอน รอประมาณ 2 เดือน' : val === '~3m' ? 'ไม่แน่นอน รอประมาณ 3 เดือน' : 'ไม่แน่นอน รอประมาณ 4 เดือน'
+                    return (
+                      <label key={val} className="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" checked={form.release_date === val}
+                          onChange={() => setForm((p) => ({ ...p, release_date: p.release_date === val ? '' : val }))}
+                          className="w-4 h-4 accent-[#1E3A5F]" />
+                        <span className="text-xs text-[#374151]">{lbl}</span>
+                      </label>
+                    )
+                  })}
+                </div>
               </div>
 
               <div>

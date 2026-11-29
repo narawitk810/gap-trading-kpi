@@ -162,6 +162,13 @@ export default function PreorderPage() {
     return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
   }
 
+  function formatReleaseDate(dateStr: string) {
+    if (dateStr === '~2m') return 'ไม่แน่นอน รอประมาณ 2 เดือน'
+    if (dateStr === '~3m') return 'ไม่แน่นอน รอประมาณ 3 เดือน'
+    if (dateStr === '~4m') return 'ไม่แน่นอน รอประมาณ 4 เดือน'
+    return formatDate(dateStr)
+  }
+
   function isUrgentDate(closeDate: string) {
     return closeDate === new Date().toISOString().slice(0, 10)
   }
@@ -305,7 +312,7 @@ export default function PreorderPage() {
                       {daysLeft(product.close_date)}
                     </span>
                     {product.release_date && (
-                      <p className="text-[10px] text-[#1E3A5F]/60">วางจำหน่าย {formatDate(product.release_date)}</p>
+                      <p className="text-[10px] text-[#1E3A5F]/60">วางจำหน่าย {formatReleaseDate(product.release_date)}</p>
                     )}
                   </div>
                 </button>
@@ -383,7 +390,7 @@ export default function PreorderPage() {
               {selected.release_date && (
                 <div className="bg-[#1E3A5F]/5 rounded-xl p-3">
                   <p className="text-xs text-gray-500 mb-0.5">วันวางจำหน่าย</p>
-                  <p className="text-sm font-semibold text-[#1E3A5F]">{formatDate(selected.release_date)}</p>
+                  <p className="text-sm font-semibold text-[#1E3A5F]">{formatReleaseDate(selected.release_date)}</p>
                 </div>
               )}
               <div className="bg-[#F5F6F8] rounded-xl px-3 py-2">
