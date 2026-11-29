@@ -13,6 +13,7 @@ interface Product {
   release_date: string
   sku: string
   max_qty: number
+  stock_qty: number
   image_data: string
   is_active: number
 }
@@ -36,9 +37,10 @@ interface ProductForm {
   release_date: string
   sku: string
   max_qty: string
+  stock_qty: string
 }
 
-const emptyForm: ProductForm = { name: '', description: '', price: '', close_date: '', release_date: '', sku: '', max_qty: '0' }
+const emptyForm: ProductForm = { name: '', description: '', price: '', close_date: '', release_date: '', sku: '', max_qty: '0', stock_qty: '0' }
 
 type ImgPair = { t: string; f: string }
 
@@ -164,6 +166,7 @@ function AdminContent() {
       release_date: p.release_date || '',
       sku: p.sku || '',
       max_qty: String(p.max_qty),
+      stock_qty: String(p.stock_qty ?? 0),
     })
     setImages(parseImages(p.image_data))
     setFileKey(0)
@@ -199,6 +202,7 @@ function AdminContent() {
         release_date: form.release_date.trim(),
         sku: form.sku.trim(),
         max_qty: Number(form.max_qty) || 0,
+        stock_qty: Number(form.stock_qty) || 0,
         image_data: images.length > 0 ? JSON.stringify(images) : '',
       }
       const url = editingId
@@ -525,6 +529,12 @@ function AdminContent() {
               <div>
                 <label className="block text-xs font-semibold text-[#374151] mb-1">จำกัดจำนวน (0=ไม่จำกัด)</label>
                 <input type="number" min="0" value={form.max_qty} onChange={(e) => setForm((p) => ({ ...p, max_qty: e.target.value }))}
+                  className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1E3A5F]" placeholder="0" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#374151] mb-1">จำนวน stock ที่เปิดพรี <span className="text-gray-400 font-normal">(สำหรับพนักงานจอง)</span></label>
+                <input type="number" min="0" value={form.stock_qty} onChange={(e) => setForm((p) => ({ ...p, stock_qty: e.target.value }))}
                   className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1E3A5F]" placeholder="0" />
               </div>
 

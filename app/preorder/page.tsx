@@ -11,8 +11,24 @@ interface Product {
   release_date: string
   sku: string
   max_qty: number
+  stock_qty: number
   image_data: string
   is_active: number
+}
+
+interface StockProduct {
+  id: string
+  name: string
+  stock_qty: number
+  reserved_qty: number
+}
+
+interface StaffReservation {
+  id: string
+  product_id: string
+  employee_name: string
+  quantity: number
+  created_at: string
 }
 
 export default function PreorderPage() {
@@ -22,6 +38,46 @@ export default function PreorderPage() {
   const [selectedFull, setSelectedFull] = useState<Product | null>(null)
   const [copiedSku, setCopiedSku] = useState(false)
   const [skuInput, setSkuInput] = useState('')
+
+  // Staff reservation
+  const [stockProducts, setStockProducts] = useState<StockProduct[]>([])
+  const [reservations, setReservations] = useState<StaffReservation[]>([])
+  const [resForm, setResForm] = useState({ product_id: '', employee_name: '', quantity: '1' })
+  const [resError, setResError] = useState('')
+  const [resSubmitting, setResSubmitting] = useState(false)
+  const [resSuccess, setResSuccess] = useState(false)
+
+  function loadReservations() {
+    fetch('/api/preorder-staff-reservation')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.products) setStockProducts(data.products)
+        if (data.reservations) setReservations(data.reservations)
+      })
+      .catch(() => {})
+  }
+
+  async function submitReservation() {
+    if (!resForm.product_id) return setResError('กรุณาเลือกสินค้า')
+    if (!resForm.employee_name.trim()) return setResError('กรุณากรอกชื่อ')
+    if (!resForm.quantity || Number(resForm.quantity) < 1) return setResError('กรุณาระบุจำนวน')
+    setResError('')
+    setResSubmitting(true)
+    try {
+      const res = await fetch('/api/preorder-staff-reservation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: resForm.product_id, employee_name: resForm.employee_name.trim(), quantity: Number(resForm.quantity) }),
+      })
+      const data = await res.json()
+      if (!res.ok) return setResError(data.error || 'เกิดข้อผิดพลาด')
+      setResSuccess(true)
+      setResForm({ product_id: '', employee_name: '', quantity: '1' })
+      loadReservations()
+      setTimeout(() => setResSuccess(false), 3000)
+    } catch { setResError('เกิดข้อผิดพลาด กรุณาลองใหม่')
+    } finally { setResSubmitting(false) }
+  }
 
   function copySku(sku: string) {
     navigator.clipboard.writeText(sku).catch(() => {})
@@ -72,6 +128,7 @@ export default function PreorderPage() {
         setLoading(false)
       })
       .catch(() => setLoading(false))
+    loadReservations()
   }, [])
 
   type ImgPair = { t: string; f: string }
@@ -127,6 +184,90 @@ export default function PreorderPage() {
       </div>
 
       <div className="max-w-lg mx-auto">
+
+        {/* Staff Stock Reservation Section */}
+        {stockProducts.length > 0 && (
+          <div className="mx-4 mt-5">
+            <h2 className="text-sm font-bold text-[#1E3A5F] mb-3">📋 แจ้งจำนวนจองสินค้า (สำหรับพนักงาน)</h2>
+            <div className="space-y-2 mb-4">
+              {stockProducts.map((sp) => {
+                const remaining = sp.stock_qty - Number(sp.reserved_qty)
+                return (
+                  <div key={sp.id} className="bg-white rounded-xl px-4 py-3 shadow-sm flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-[#374151] truncate">{sp.name}</p>
+                    <div className="text-right shrink-0">
+                      <p className="text-xs text-gray-400">คงเหลือ</p>
+                      <p className={`text-base font-bold ${remaining <= 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'}`}>
+                        {remaining <= 0 ? 'หมด' : remaining}
+                      </p>
+                      <p className="text-[10px] text-gray-300">จาก {sp.stock_qty}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
+              <p className="text-xs font-semibold text-[#374151]">แจ้งจำนวน</p>
+              <select
+                value={resForm.product_id}
+                onChange={(e) => { setResForm((p) => ({ ...p, product_id: e.target.value })); setResError('') }}
+                className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F] bg-white"
+              >
+                <option value="">เลือกสินค้า</option>
+                {stockProducts.filter((sp) => sp.stock_qty - Number(sp.reserved_qty) > 0).map((sp) => (
+                  <option key={sp.id} value={sp.id}>{sp.name} (เหลือ {sp.stock_qty - Number(sp.reserved_qty)})</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                placeholder="ชื่อพนักงาน"
+                value={resForm.employee_name}
+                onChange={(e) => { setResForm((p) => ({ ...p, employee_name: e.target.value })); setResError('') }}
+                className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F]"
+              />
+              <input
+                type="number"
+                min="1"
+                placeholder="จำนวน"
+                value={resForm.quantity}
+                onChange={(e) => { setResForm((p) => ({ ...p, quantity: e.target.value })); setResError('') }}
+                className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#1E3A5F]"
+              />
+              {resError && <p className="text-xs text-[#DC2626]">{resError}</p>}
+              {resSuccess && <p className="text-xs text-[#16A34A] font-semibold">✓ บันทึกการจองเรียบร้อยแล้ว</p>}
+              <button
+                onClick={submitReservation}
+                disabled={resSubmitting}
+                className="w-full py-2.5 bg-[#1E3A5F] text-white rounded-xl text-sm font-semibold disabled:opacity-50"
+              >
+                {resSubmitting ? 'กำลังบันทึก...' : 'ยืนยันการจอง'}
+              </button>
+            </div>
+
+            {reservations.length > 0 && (
+              <div className="mt-3 bg-white rounded-2xl shadow-sm overflow-hidden">
+                <p className="px-4 pt-3 pb-2 text-xs font-semibold text-[#374151]">รายการจองล่าสุด</p>
+                <div className="divide-y divide-[#E2E8F0]">
+                  {reservations.slice(0, 10).map((r) => {
+                    const prod = stockProducts.find((sp) => sp.id === r.product_id)
+                    return (
+                      <div key={r.id} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-semibold text-[#374151]">{r.employee_name}</p>
+                          <p className="text-[10px] text-gray-400">{prod?.name || r.product_id}</p>
+                        </div>
+                        <span className="text-sm font-bold text-[#1E3A5F]">{r.quantity} ชิ้น</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="border-t border-[#E2E8F0] my-5" />
+          </div>
+        )}
+
         {loading ? (
           <div className="text-center py-16 text-gray-400">กำลังโหลด...</div>
         ) : products.length === 0 ? (

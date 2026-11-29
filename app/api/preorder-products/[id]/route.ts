@@ -31,7 +31,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       return NextResponse.json({ error: 'กรุณากรอกชื่อสินค้าและวันปิดรับออเดอร์' }, { status: 400 })
     }
     await db.execute({
-      sql: `UPDATE preorder_products SET name=?, description=?, price=?, close_date=?, release_date=?, sku=?, max_qty=?, image_data=? WHERE id=?`,
+      sql: `UPDATE preorder_products SET name=?, description=?, price=?, close_date=?, release_date=?, sku=?, max_qty=?, stock_qty=?, image_data=? WHERE id=?`,
       args: [
         body.name.trim(),
         body.description?.trim() || '',
@@ -40,6 +40,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         body.release_date?.trim() || '',
         body.sku?.trim() || '',
         Number(body.max_qty) || 0,
+        Number(body.stock_qty) || 0,
         body.image_data || '',
         params.id,
       ],

@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 51
+const SCHEMA_VERSION = 52
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -465,6 +465,17 @@ export async function ensureSchema(): Promise<void> {
   `)
   try { await db.execute(`ALTER TABLE preorder_products ADD COLUMN release_date TEXT NOT NULL DEFAULT ''`) } catch { /* exists */ }
   try { await db.execute(`ALTER TABLE preorder_products ADD COLUMN sku TEXT NOT NULL DEFAULT ''`) } catch { /* exists */ }
+  try { await db.execute(`ALTER TABLE preorder_products ADD COLUMN stock_qty INTEGER NOT NULL DEFAULT 0`) } catch { /* exists */ }
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS preorder_staff_reservations (
+      id            TEXT PRIMARY KEY,
+      product_id    TEXT NOT NULL,
+      employee_name TEXT NOT NULL,
+      quantity      INTEGER NOT NULL DEFAULT 1,
+      created_at    TEXT NOT NULL
+    )
+  `)
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS preorder_orders (
