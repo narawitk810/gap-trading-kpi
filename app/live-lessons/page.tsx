@@ -86,6 +86,23 @@ function VideoEmbed({ url }: { url: string }) {
   return <p className="text-sm text-gray-400 text-center py-4">ยังไม่มีลิงก์วิดีโอ</p>
 }
 
+const LS_KEY = 'live_lessons_viewer'
+const TTL_MS = 24 * 60 * 60 * 1000
+
+function getSavedName(): string {
+  try {
+    const raw = localStorage.getItem(LS_KEY)
+    if (!raw) return ''
+    const { name, savedAt } = JSON.parse(raw)
+    if (Date.now() - savedAt > TTL_MS) { localStorage.removeItem(LS_KEY); return '' }
+    return name || ''
+  } catch { return '' }
+}
+
+function saveName(name: string) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ name, savedAt: Date.now() })) } catch { /* */ }
+}
+
 export default function LiveLessonsPage() {
   const [screen, setScreen] = useState<Screen>('name')
   const [nameInput, setNameInput] = useState('')
@@ -101,6 +118,17 @@ export default function LiveLessonsPage() {
   const [submitting, setSubmitting] = useState(false)
   const [myAttempts, setMyAttempts] = useState<{ score: number; total: number; passed: number; completed_at: string }[]>([])
   const nameRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const saved = getSavedName()
+    if (saved) {
+      setViewerName(saved)
+      loadData(saved)
+      setScreen('lessons')
+    } else {
+      nameRef.current?.focus()
+    }
+  }, [])
 
   useEffect(() => {
     if (screen === 'name') nameRef.current?.focus()
@@ -132,6 +160,7 @@ export default function LiveLessonsPage() {
     const name = nameInput.trim()
     if (!name) return
     setViewerName(name)
+    saveName(name)
     loadData(name)
     setScreen('lessons')
   }
@@ -214,7 +243,7 @@ export default function LiveLessonsPage() {
     return (
       <div className="min-h-screen bg-[#F5F6F8] pb-10">
         <div className="bg-[#1E3A5F] px-4 pt-10 pb-6">
-          <button onClick={() => setScreen('name')} className="text-white/60 text-xs mb-3">← เปลี่ยนชื่อ</button>
+          <button onClick={() => { try { localStorage.removeItem(LS_KEY) } catch { /* */ } setScreen('name') }} className="text-white/60 text-xs mb-3">← เปลี่ยนชื่อ</button>
           <h1 className="text-white text-xl font-bold">บทเรียนออนไลน์</h1>
           <p className="text-white/70 text-sm mt-0.5">สวัสดี {viewerName} 👋</p>
 
