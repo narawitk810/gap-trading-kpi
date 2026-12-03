@@ -690,24 +690,32 @@ export default function AdminDashboard() {
 
   // Lessons states
   type AdminLesson = { id: string; title: string; description: string; video_url: string; order_index: number; is_active: number; created_at: string }
-  type AdminQuizQ = { id: string; question: string; options: string; correct_index: number; explanation: string; order_index: number }
-  type AdminAttemptSum = { viewer_name: string; attempt_count: number; best_score: number; total: number; passed: number; last_at: string }
+  type AdminQuizSet = { id: string; title: string; description: string; order_index: number; created_at: string }
+  type AdminQuizQ = { id: string; set_id: string; question: string; order_index: number; created_at: string }
+  type AdminAttemptRow = { id: string; viewer_name: string; set_id: string; answers: string; completed_at: string }
   const [adminLessons, setAdminLessons] = useState<AdminLesson[]>([])
+  const [adminQuizSets, setAdminQuizSets] = useState<AdminQuizSet[]>([])
   const [adminQuizQs, setAdminQuizQs] = useState<AdminQuizQ[]>([])
-  const [adminAttempts, setAdminAttempts] = useState<AdminAttemptSum[]>([])
+  const [adminAttempts, setAdminAttempts] = useState<AdminAttemptRow[]>([])
   const [adminLessonViews, setAdminLessonViews] = useState<{ lesson_id: string; viewer_name: string }[]>([])
   const [adminRegisteredViewers, setAdminRegisteredViewers] = useState<string[]>([])
   const [lessonsLoaded, setLessonsLoaded] = useState(false)
   const [lessonsSubTab, setLessonsSubTab] = useState<'lessons' | 'quiz' | 'results'>('lessons')
   const defaultLF = { title: '', description: '', video_url: '', order_index: 0, is_active: true, extra_links: [] as { label: string; url: string }[], category: '' }
-  const defaultQF = { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '', order_index: 0 }
+  const defaultSetF = { title: '', description: '', order_index: 0 }
+  const defaultQF = { question: '', order_index: 0 }
   const [lessonForm, setLessonForm] = useState(defaultLF)
   const [editingLesson, setEditingLesson] = useState<AdminLesson | null>(null)
   const [showLessonForm, setShowLessonForm] = useState(false)
   const [savingLessonAdmin, setSavingLessonAdmin] = useState(false)
+  const [adminSetForm, setAdminSetForm] = useState(defaultSetF)
+  const [editingAdminSet, setEditingAdminSet] = useState<AdminQuizSet | null>(null)
+  const [showAdminSetForm, setShowAdminSetForm] = useState(false)
+  const [savingAdminSet, setSavingAdminSet] = useState(false)
+  const [expandedAdminSetId, setExpandedAdminSetId] = useState<string | null>(null)
   const [adminQForm, setAdminQForm] = useState(defaultQF)
   const [editingAdminQ, setEditingAdminQ] = useState<AdminQuizQ | null>(null)
-  const [showAdminQForm, setShowAdminQForm] = useState(false)
+  const [showAdminQFormForSet, setShowAdminQFormForSet] = useState<string | null>(null)
   const [savingAdminQ, setSavingAdminQ] = useState(false)
   const [lessonResultFilter, setLessonResultFilter] = useState('')
 
@@ -746,14 +754,16 @@ export default function AdminDashboard() {
 
   async function fetchLessonsData() {
     try {
-      const [lRes, qRes, aRes, vRes, rRes] = await Promise.all([
+      const [lRes, sRes, qRes, aRes, vRes, rRes] = await Promise.all([
         fetch('/api/lessons'),
+        fetch('/api/quiz-sets'),
         fetch('/api/quiz-questions'),
         fetch('/api/quiz-attempts'),
         fetch('/api/lesson-views'),
         fetch('/api/viewers'),
       ])
       setAdminLessons(await lRes.json())
+      setAdminQuizSets(await sRes.json())
       setAdminQuizQs(await qRes.json())
       setAdminAttempts(await aRes.json())
       setAdminLessonViews(await vRes.json())
@@ -779,13 +789,30 @@ export default function AdminDashboard() {
     await fetchLessonsData()
   }
 
-  async function saveAdminQ() {
+  async function saveAdminSet() {
+    setSavingAdminSet(true)
+    const method = editingAdminSet ? 'PUT' : 'POST'
+    const url = editingAdminSet ? `/api/quiz-sets/${editingAdminSet.id}` : '/api/quiz-sets'
+    await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(adminSetForm) })
+    await fetchLessonsData()
+    setShowAdminSetForm(false); setEditingAdminSet(null); setAdminSetForm(defaultSetF)
+    setSavingAdminSet(false)
+  }
+
+  async function deleteAdminSet(id: string) {
+    if (!confirm('ลบชุดข้อสอบนี้? คำถามทั้งหมดในชุดจะถูกลบด้วย')) return
+    await fetch(`/api/quiz-sets/${id}`, { method: 'DELETE' })
+    await fetchLessonsData()
+  }
+
+  async function saveAdminQ(setId: string) {
     setSavingAdminQ(true)
     const method = editingAdminQ ? 'PUT' : 'POST'
     const url = editingAdminQ ? `/api/quiz-questions/${editingAdminQ.id}` : '/api/quiz-questions'
-    await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...adminQForm, options: adminQForm.options.filter(Boolean) }) })
+    const body = editingAdminQ ? { question: adminQForm.question, order_index: adminQForm.order_index } : { set_id: setId, ...adminQForm }
+    await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     await fetchLessonsData()
-    setShowAdminQForm(false); setEditingAdminQ(null); setAdminQForm(defaultQF)
+    setShowAdminQFormForSet(null); setEditingAdminQ(null); setAdminQForm(defaultQF)
     setSavingAdminQ(false)
   }
 
@@ -8218,59 +8245,83 @@ export default function AdminDashboard() {
 
           {lessonsSubTab === 'quiz' && (
             <div className="space-y-3">
-              <button onClick={() => { setEditingAdminQ(null); setAdminQForm(defaultQF); setShowAdminQForm(true) }} className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm">+ เพิ่มคำถามใหม่</button>
+              <button onClick={() => { setEditingAdminSet(null); setAdminSetForm(defaultSetF); setShowAdminSetForm(true) }} className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm">+ เพิ่มชุดข้อสอบใหม่</button>
 
-              {showAdminQForm && (
+              {showAdminSetForm && (
                 <div className="bg-white rounded-2xl p-5 shadow-sm space-y-3 border border-[#E2E8F0]">
-                  <p className="font-bold text-[#374151]">{editingAdminQ ? 'แก้ไขคำถาม' : 'เพิ่มคำถามใหม่'}</p>
+                  <p className="font-bold text-[#374151]">{editingAdminSet ? 'แก้ไขชุดข้อสอบ' : 'เพิ่มชุดข้อสอบใหม่'}</p>
                   <div>
-                    <label className="text-xs font-semibold text-gray-500 mb-1 block">คำถาม *</label>
-                    <textarea value={adminQForm.question} onChange={(e) => setAdminQForm((p) => ({ ...p, question: e.target.value }))} rows={3} placeholder="กรอกคำถาม" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none" />
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">ชื่อชุดข้อสอบ *</label>
+                    <input value={adminSetForm.title} onChange={(e) => setAdminSetForm((p) => ({ ...p, title: e.target.value }))} placeholder="เช่น ชุดที่ 1 — ความรู้พื้นฐาน" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-gray-500 mb-1 block">ตัวเลือก (กดตัวอักษร = เฉลย)</label>
-                    <div className="space-y-2">
-                      {adminQForm.options.map((opt, i) => (
-                        <div key={i} className="flex items-center gap-2">
-                          <button onClick={() => setAdminQForm((p) => ({ ...p, correct_index: i }))} className={`w-7 h-7 rounded-full text-xs font-bold flex-shrink-0 ${adminQForm.correct_index === i ? 'bg-[#16A34A] text-white' : 'bg-gray-100 text-gray-500'}`}>{String.fromCharCode(65 + i)}</button>
-                          <input value={opt} onChange={(e) => setAdminQForm((p) => { const o = [...p.options]; o[i] = e.target.value; return { ...p, options: o } })} placeholder={`ตัวเลือก ${String.fromCharCode(65 + i)}`} className="flex-1 border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-gray-500 mb-1 block">คำอธิบายเฉลย (ไม่บังคับ)</label>
-                    <textarea value={adminQForm.explanation} onChange={(e) => setAdminQForm((p) => ({ ...p, explanation: e.target.value }))} rows={2} placeholder="อธิบายว่าทำไมคำตอบนี้ถึงถูก" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none" />
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">คำอธิบาย (ไม่บังคับ)</label>
+                    <textarea value={adminSetForm.description} onChange={(e) => setAdminSetForm((p) => ({ ...p, description: e.target.value }))} rows={2} placeholder="อธิบายหัวข้อของชุดนี้" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none" />
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-gray-500 mb-1 block">ลำดับ</label>
-                    <input type="number" value={adminQForm.order_index} onChange={(e) => setAdminQForm((p) => ({ ...p, order_index: Number(e.target.value) }))} className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none" />
+                    <input type="number" value={adminSetForm.order_index} onChange={(e) => setAdminSetForm((p) => ({ ...p, order_index: Number(e.target.value) }))} className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none" />
                   </div>
                   <div className="flex gap-2 pt-2">
-                    <button onClick={() => { setShowAdminQForm(false); setEditingAdminQ(null); setAdminQForm(defaultQF) }} className="flex-1 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-gray-500">ยกเลิก</button>
-                    <button onClick={saveAdminQ} disabled={savingAdminQ || !adminQForm.question.trim() || adminQForm.options.filter(Boolean).length < 2} className="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm disabled:opacity-40">{savingAdminQ ? 'กำลังบันทึก...' : 'บันทึก'}</button>
+                    <button onClick={() => { setShowAdminSetForm(false); setEditingAdminSet(null); setAdminSetForm(defaultSetF) }} className="flex-1 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-gray-500">ยกเลิก</button>
+                    <button onClick={saveAdminSet} disabled={savingAdminSet || !adminSetForm.title.trim()} className="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm disabled:opacity-40">{savingAdminSet ? 'กำลังบันทึก...' : 'บันทึก'}</button>
                   </div>
                 </div>
               )}
 
-              {adminQuizQs.length === 0 && !showAdminQForm && <div className="bg-white rounded-2xl py-16 text-center text-gray-400 text-sm shadow-sm">ยังไม่มีคำถาม</div>}
-              {adminQuizQs.map((q, i) => {
-                const opts: string[] = JSON.parse(q.options || '[]')
+              {adminQuizSets.length === 0 && !showAdminSetForm && <div className="bg-white rounded-2xl py-16 text-center text-gray-400 text-sm shadow-sm">ยังไม่มีชุดข้อสอบ</div>}
+
+              {adminQuizSets.map((s) => {
+                const setQs = adminQuizQs.filter((q) => q.set_id === s.id)
+                const isExpanded = expandedAdminSetId === s.id
                 return (
-                  <div key={q.id} className="bg-white rounded-2xl p-4 shadow-sm">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center flex-shrink-0">{q.order_index || i + 1}</span>
+                  <div key={s.id} className="bg-white rounded-2xl shadow-sm overflow-hidden">
+                    <div className="p-4 flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[#1E3A5F] flex items-center justify-center text-white text-sm font-bold flex-shrink-0">{s.order_index || '—'}</div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-[#374151]">{q.question}</p>
-                        <div className="mt-1 space-y-0.5">
-                          {opts.map((opt, j) => <p key={j} className={`text-xs ${j === q.correct_index ? 'text-[#16A34A] font-bold' : 'text-gray-400'}`}>{String.fromCharCode(65 + j)}. {opt} {j === q.correct_index && '✓'}</p>)}
-                        </div>
+                        <p className="font-bold text-sm text-[#374151]">{s.title}</p>
+                        {s.description && <p className="text-xs text-gray-400 mt-0.5">{s.description}</p>}
+                        <p className="text-xs text-[#1E3A5F] mt-1">{setQs.length} คำถาม</p>
                       </div>
-                      <div className="flex gap-2">
-                        <button onClick={() => { const os: string[] = JSON.parse(q.options || '[]'); while (os.length < 4) os.push(''); setEditingAdminQ(q); setAdminQForm({ question: q.question, options: os, correct_index: q.correct_index, explanation: q.explanation, order_index: q.order_index }); setShowAdminQForm(true) }} className="text-sm text-[#1E3A5F] font-semibold px-3 py-1.5 rounded-lg bg-[#1E3A5F]/5">แก้ไข</button>
-                        <button onClick={() => deleteAdminQ(q.id)} className="text-sm text-[#DC2626] font-semibold px-3 py-1.5 rounded-lg bg-red-50">ลบ</button>
+                      <div className="flex flex-col gap-1.5 flex-shrink-0">
+                        <button onClick={() => { setEditingAdminSet(s); setAdminSetForm({ title: s.title, description: s.description, order_index: s.order_index }); setShowAdminSetForm(true) }} className="text-xs text-[#1E3A5F] font-semibold px-2 py-1 rounded-lg bg-[#1E3A5F]/5">แก้ไข</button>
+                        <button onClick={() => deleteAdminSet(s.id)} className="text-xs text-[#DC2626] font-semibold px-2 py-1 rounded-lg bg-red-50">ลบ</button>
+                        <button onClick={() => setExpandedAdminSetId(isExpanded ? null : s.id)} className="text-xs text-gray-500 font-semibold px-2 py-1 rounded-lg bg-gray-100">{isExpanded ? '▲ ซ่อน' : '▼ คำถาม'}</button>
                       </div>
                     </div>
+
+                    {isExpanded && (
+                      <div className="border-t border-[#E2E8F0] p-3 space-y-2 bg-gray-50">
+                        <button onClick={() => { setEditingAdminQ(null); setAdminQForm(defaultQF); setShowAdminQFormForSet(s.id) }} className="w-full py-2 rounded-xl bg-[#1E3A5F]/10 text-[#1E3A5F] font-bold text-xs">+ เพิ่มคำถาม</button>
+
+                        {showAdminQFormForSet === s.id && (
+                          <div className="bg-white rounded-xl p-3 space-y-2 border border-[#E2E8F0]">
+                            <p className="font-bold text-[#374151] text-xs">{editingAdminQ ? 'แก้ไขคำถาม' : 'เพิ่มคำถามใหม่'}</p>
+                            <textarea value={adminQForm.question} onChange={(e) => setAdminQForm((p) => ({ ...p, question: e.target.value }))} rows={3} placeholder="กรอกคำถาม" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none resize-none" />
+                            <div>
+                              <label className="text-xs text-gray-500">ลำดับ</label>
+                              <input type="number" value={adminQForm.order_index} onChange={(e) => setAdminQForm((p) => ({ ...p, order_index: Number(e.target.value) }))} className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none mt-1" />
+                            </div>
+                            <div className="flex gap-2">
+                              <button onClick={() => { setShowAdminQFormForSet(null); setEditingAdminQ(null); setAdminQForm(defaultQF) }} className="flex-1 py-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-gray-500">ยกเลิก</button>
+                              <button onClick={() => saveAdminQ(s.id)} disabled={savingAdminQ || !adminQForm.question.trim()} className="flex-1 py-2 rounded-xl bg-[#1E3A5F] text-white font-bold text-xs disabled:opacity-40">{savingAdminQ ? 'กำลังบันทึก...' : 'บันทึก'}</button>
+                            </div>
+                          </div>
+                        )}
+
+                        {setQs.length === 0 && showAdminQFormForSet !== s.id && <p className="text-center text-xs text-gray-400 py-3">ยังไม่มีคำถามในชุดนี้</p>}
+                        {setQs.map((q, qi) => (
+                          <div key={q.id} className="bg-white rounded-xl p-3 flex items-start gap-2 border border-[#E2E8F0]">
+                            <span className="w-6 h-6 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center flex-shrink-0">{q.order_index || qi + 1}</span>
+                            <p className="flex-1 text-sm text-[#374151]">{q.question}</p>
+                            <div className="flex gap-1 flex-shrink-0">
+                              <button onClick={() => { setEditingAdminQ(q); setAdminQForm({ question: q.question, order_index: q.order_index }); setShowAdminQFormForSet(s.id) }} className="text-xs text-[#1E3A5F] font-semibold px-2 py-1 rounded-lg bg-[#1E3A5F]/5">แก้ไข</button>
+                              <button onClick={() => deleteAdminQ(q.id)} className="text-xs text-[#DC2626] font-semibold px-2 py-1 rounded-lg bg-red-50">ลบ</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )
               })}
@@ -8286,8 +8337,8 @@ export default function AdminDashboard() {
             ]))
             const viewerStats = allNames.map((name) => {
               const watchedSet = new Set(adminLessonViews.filter((v) => v.viewer_name === name).map((v) => v.lesson_id))
-              const attempt = adminAttempts.find((a) => a.viewer_name === name) || null
-              return { name, watchedCount: watchedSet.size, attempt }
+              const completedSetIds = new Set(adminAttempts.filter((a) => a.viewer_name === name && a.set_id).map((a) => a.set_id))
+              return { name, watchedCount: watchedSet.size, completedSetIds }
             }).sort((a, b) => b.watchedCount - a.watchedCount || a.name.localeCompare(b.name, 'th'))
             const filtered = viewerStats.filter((s) => !lessonResultFilter || s.name.toLowerCase().includes(lessonResultFilter.toLowerCase()))
             return (
@@ -8296,14 +8347,13 @@ export default function AdminDashboard() {
                   <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#1E3A5F]">{allNames.length}</p><p className="text-xs text-gray-400">ผู้เรียน</p></div>
                   <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#1E3A5F]">{totalActive}</p><p className="text-xs text-gray-400">บทเรียน</p></div>
                   <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#374151]">{viewerStats.filter((s) => totalActive > 0 && s.watchedCount >= totalActive).length}</p><p className="text-xs text-gray-400">ดูครบ</p></div>
-                  <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#16A34A]">{adminAttempts.filter((a) => a.passed).length}</p><p className="text-xs text-gray-400">สอบผ่าน</p></div>
+                  <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#16A34A]">{Array.from(new Set(adminAttempts.filter((a) => a.set_id).map((a) => a.viewer_name))).length}</p><p className="text-xs text-gray-400">ส่งข้อสอบ</p></div>
                 </div>
                 <input type="text" value={lessonResultFilter} onChange={(e) => setLessonResultFilter(e.target.value)} placeholder="ค้นหาชื่อพนักงาน..." className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm bg-white focus:outline-none" />
                 {filtered.length === 0 && <div className="bg-white rounded-2xl py-16 text-center text-gray-400 text-sm shadow-sm">ยังไม่มีผู้เรียน</div>}
                 {filtered.map((s, idx) => {
                   const lessonPct = totalActive > 0 ? Math.round((s.watchedCount / totalActive) * 100) : 0
                   const lessonDone = totalActive > 0 && s.watchedCount >= totalActive
-                  const quizPct = s.attempt && s.attempt.total > 0 ? Math.round((s.attempt.best_score / s.attempt.total) * 100) : 0
                   return (
                     <div key={s.name} className="bg-white rounded-2xl p-4 shadow-sm">
                       <div className="flex items-center justify-between mb-3">
@@ -8311,8 +8361,8 @@ export default function AdminDashboard() {
                           <span className="w-7 h-7 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center">{idx + 1}</span>
                           <p className="font-bold text-[#374151]">{s.name}</p>
                         </div>
-                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${s.attempt?.passed ? 'bg-green-50 text-green-700' : s.attempt ? 'bg-red-50 text-red-700' : lessonDone ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>
-                          {s.attempt?.passed ? '✅ สอบผ่าน' : s.attempt ? '❌ สอบไม่ผ่าน' : lessonDone ? '📝 รอสอบ' : '⏳ กำลังเรียน'}
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${lessonDone ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+                          {lessonDone ? '✅ ดูครบ' : '⏳ กำลังเรียน'}
                         </span>
                       </div>
                       <div className="mb-1">
@@ -8324,18 +8374,23 @@ export default function AdminDashboard() {
                           <div className="h-full rounded-full transition-all" style={{ width: `${lessonPct}%`, backgroundColor: lessonDone ? '#16A34A' : '#1E3A5F' }} />
                         </div>
                       </div>
-                      {s.attempt ? (
-                        <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
-                          <div className="flex justify-between text-xs mb-1">
-                            <span className="text-gray-500 font-medium">ข้อสอบ (ทำ {s.attempt.attempt_count} ครั้ง)</span>
-                            <span className={`font-bold ${quizPct >= 70 ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>{s.attempt.best_score}/{s.attempt.total} ({quizPct}%)</span>
-                          </div>
-                          <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                            <div className="h-full rounded-full" style={{ width: `${quizPct}%`, backgroundColor: quizPct >= 70 ? '#16A34A' : '#DC2626' }} />
-                          </div>
+                      {adminQuizSets.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-[#E2E8F0] space-y-1.5">
+                          <p className="text-xs font-semibold text-gray-500 mb-1">ชุดข้อสอบ</p>
+                          {adminQuizSets.map((qs) => {
+                            const sent = s.completedSetIds.has(qs.id)
+                            const attempt = adminAttempts.find((a) => a.viewer_name === s.name && a.set_id === qs.id)
+                            const sentAt = attempt ? new Date(attempt.completed_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : ''
+                            return (
+                              <div key={qs.id} className="flex items-center justify-between">
+                                <p className="text-xs text-[#374151] font-medium truncate flex-1 mr-2">{qs.title}</p>
+                                <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${sent ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-400'}`}>
+                                  {sent ? `✅ ส่งแล้ว ${sentAt}` : '⏳ ยังไม่ส่ง'}
+                                </span>
+                              </div>
+                            )
+                          })}
                         </div>
-                      ) : (
-                        <p className="text-xs text-gray-400 mt-2">{lessonDone ? 'ยังไม่ได้ทำข้อสอบ' : 'ยังไม่ครบทุกบทเรียน'}</p>
                       )}
                     </div>
                   )
