@@ -70,6 +70,7 @@ export default function LiveLessonsAdminPage() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([])
   const [attempts, setAttempts] = useState<AttemptSummary[]>([])
   const [allViews, setAllViews] = useState<LessonView[]>([])
+  const [registeredViewers, setRegisteredViewers] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
 
   // lesson form
@@ -89,16 +90,19 @@ export default function LiveLessonsAdminPage() {
   async function fetchAll() {
     setLoading(true)
     try {
-      const [lRes, qRes, aRes, vRes] = await Promise.all([
+      const [lRes, qRes, aRes, vRes, rRes] = await Promise.all([
         fetch('/api/lessons'),
         fetch('/api/quiz-questions'),
         fetch('/api/quiz-attempts'),
         fetch('/api/lesson-views'),
+        fetch('/api/viewers'),
       ])
       setLessons(await lRes.json())
       setQuestions(await qRes.json())
       setAttempts(await aRes.json())
       setAllViews(await vRes.json())
+      const rv: { name: string }[] = await rRes.json()
+      setRegisteredViewers(rv.map((r) => r.name))
     } catch {
       /* ไม่ block UI ถ้า fetch ล้มเหลว */
     } finally {
@@ -162,8 +166,9 @@ export default function LiveLessonsAdminPage() {
 
   const totalLessons = lessons.filter((l) => l.is_active).length
 
-  // รวมทุกคนที่เคยดูบทเรียน หรือทำข้อสอบ
+  // รวมทุกคนที่เคยกรอกชื่อ, ดูบทเรียน, หรือทำข้อสอบ
   const allViewerNames = Array.from(new Set([
+    ...registeredViewers,
     ...allViews.map((v) => v.viewer_name),
     ...attempts.map((a) => a.viewer_name),
   ]))

@@ -292,6 +292,7 @@ export default function LiveLessonsPage() {
     const name = nameInput.trim()
     if (!name) return
     setViewerName(name); saveName(name); loadData(name); setScreen('lessons')
+    fetch('/api/viewers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
   }
 
   async function markWatched(lesson: Lesson) {
