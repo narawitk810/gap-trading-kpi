@@ -699,7 +699,7 @@ export default function AdminDashboard() {
   const [adminRegisteredViewers, setAdminRegisteredViewers] = useState<string[]>([])
   const [lessonsLoaded, setLessonsLoaded] = useState(false)
   const [lessonsSubTab, setLessonsSubTab] = useState<'lessons' | 'quiz' | 'results'>('lessons')
-  const defaultLF = { title: '', description: '', video_url: '', order_index: 0, is_active: true, extra_links: [] as { label: string; url: string }[] }
+  const defaultLF = { title: '', description: '', video_url: '', order_index: 0, is_active: true, extra_links: [] as { label: string; url: string }[], category: '' }
   const defaultQF = { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '', order_index: 0 }
   const [lessonForm, setLessonForm] = useState(defaultLF)
   const [editingLesson, setEditingLesson] = useState<AdminLesson | null>(null)
@@ -8104,6 +8104,15 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">หมวดหมู่</label>
+                    <input
+                      value={lessonForm.category}
+                      onChange={(e) => setLessonForm((p) => ({ ...p, category: e.target.value }))}
+                      placeholder="เช่น ปูพื้นฐานไลฟ์สด, เทคนิคขั้นสูง"
+                      className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
+                    />
+                  </div>
+                  <div>
                     <label className="text-xs font-semibold text-gray-500 mb-1 block">URL คลิปวิดีโอ (YouTube / TikTok)</label>
                     <input
                       value={lessonForm.video_url}
@@ -8197,7 +8206,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => { setEditingLesson(l); setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1, extra_links: JSON.parse((l as unknown as { extra_links?: string }).extra_links || '[]') }); setShowLessonForm(true) }}
+                      onClick={() => { setEditingLesson(l); setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1, extra_links: JSON.parse((l as unknown as { extra_links?: string }).extra_links || '[]'), category: (l as unknown as { category?: string }).category || '' }); setShowLessonForm(true) }}
                       className="text-sm text-[#1E3A5F] font-semibold px-3 py-1.5 rounded-lg bg-[#1E3A5F]/5"
                     >แก้ไข</button>
                     <button onClick={() => deleteLessonAdmin(l.id)} className="text-sm text-[#DC2626] font-semibold px-3 py-1.5 rounded-lg bg-red-50">ลบ</button>

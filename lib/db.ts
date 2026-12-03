@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 55
+const SCHEMA_VERSION = 56
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -927,6 +927,8 @@ export async function ensureSchema(): Promise<void> {
       completed_at TEXT NOT NULL
     )
   `)
+
+  try { await db.execute(`ALTER TABLE lessons ADD COLUMN category TEXT NOT NULL DEFAULT ''`) } catch { /* exists */ }
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS viewers (

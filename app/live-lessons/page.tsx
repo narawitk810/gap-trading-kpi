@@ -12,6 +12,7 @@ interface Lesson {
   order_index: number
   is_active: number
   extra_links: string
+  category: string
 }
 interface QuizQuestion {
   id: string
@@ -364,23 +365,55 @@ export default function LiveLessonsPage() {
           )}
         </div>
       </div>
-      <div className="px-4 mt-4 space-y-3">
+      <div className="px-4 mt-4 space-y-1">
         {activeLessons.length === 0 && <div className="text-center py-12 text-gray-400 text-sm">ยังไม่มีบทเรียน</div>}
-        {activeLessons.map((lesson, i) => {
-          const watched = watchedIds.has(lesson.id)
-          return (
-            <button key={lesson.id} onClick={() => { setSelectedLesson(lesson); setScreen('lesson-view') }}
-              className="w-full text-left bg-white rounded-2xl p-4 shadow-sm flex items-start gap-3">
-              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${watched ? 'bg-[#16A34A] text-white' : 'bg-[#1E3A5F]/10 text-[#1E3A5F]'}`}>{watched ? '✓' : i + 1}</div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-[#374151] text-sm leading-snug">{lesson.title}</p>
-                {lesson.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{lesson.description}</p>}
-                <p className={`text-xs mt-1 font-medium ${watched ? 'text-[#16A34A]' : 'text-gray-400'}`}>{watched ? '✅ ดูแล้ว' : '⏳ ยังไม่ได้ดู'}</p>
+        {(() => {
+          // จัดกลุ่มตาม category
+          const cats: string[] = []
+          const grouped: Record<string, Lesson[]> = {}
+          activeLessons.forEach((l) => {
+            const cat = l.category?.trim() || 'ทั่วไป'
+            if (!grouped[cat]) { grouped[cat] = []; cats.push(cat) }
+            grouped[cat].push(l)
+          })
+          let globalIdx = 0
+          return cats.map((cat) => {
+            const catLessons = grouped[cat]
+            const catWatched = catLessons.filter((l) => watchedIds.has(l.id)).length
+            const catDone = catWatched === catLessons.length
+            return (
+              <div key={cat} className="mb-4">
+                {/* Category header */}
+                <div className="flex items-center justify-between mb-2 mt-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[#1E3A5F] font-bold text-sm">📂 {cat}</span>
+                  </div>
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${catDone ? 'bg-green-50 text-green-700' : 'bg-[#1E3A5F]/8 text-[#1E3A5F]'}`}>
+                    {catWatched}/{catLessons.length}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {catLessons.map((lesson) => {
+                    const watched = watchedIds.has(lesson.id)
+                    const idx = globalIdx++
+                    return (
+                      <button key={lesson.id} onClick={() => { setSelectedLesson(lesson); setScreen('lesson-view') }}
+                        className="w-full text-left bg-white rounded-2xl p-4 shadow-sm flex items-start gap-3">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${watched ? 'bg-[#16A34A] text-white' : 'bg-[#1E3A5F]/10 text-[#1E3A5F]'}`}>{watched ? '✓' : idx + 1}</div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-[#374151] text-sm leading-snug">{lesson.title}</p>
+                          {lesson.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{lesson.description}</p>}
+                          <p className={`text-xs mt-1 font-medium ${watched ? 'text-[#16A34A]' : 'text-gray-400'}`}>{watched ? '✅ ดูแล้ว' : '⏳ ยังไม่ได้ดู'}</p>
+                        </div>
+                        <svg className="w-4 h-4 text-gray-300 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-              <svg className="w-4 h-4 text-gray-300 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-            </button>
-          )
-        })}
+            )
+          })
+        })()}
         {activeLessons.length > 0 && (
           <div className={`rounded-2xl p-4 ${allWatched ? 'bg-[#1E3A5F]' : 'bg-gray-100'}`}>
             <p className={`text-sm font-semibold mb-1 ${allWatched ? 'text-white' : 'text-gray-400'}`}>📝 ข้อสอบ</p>

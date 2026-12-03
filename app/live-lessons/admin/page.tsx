@@ -39,7 +39,7 @@ interface LessonView {
 
 type Tab = 'lessons' | 'quiz' | 'results'
 
-const defaultLessonForm = { title: '', description: '', video_url: '', order_index: 0, is_active: true }
+const defaultLessonForm = { title: '', description: '', video_url: '', order_index: 0, is_active: true, category: '' }
 const defaultQForm = { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '', order_index: 0 }
 
 function getYouTubeId(url: string): string | null {
@@ -133,7 +133,7 @@ export default function LiveLessonsAdminPage() {
 
   function openEditLesson(l: Lesson) {
     setEditingLesson(l)
-    setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1 })
+    setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1, category: (l as unknown as { category?: string }).category || '' })
     setShowLessonForm(true)
   }
 
@@ -242,6 +242,15 @@ export default function LiveLessonsAdminPage() {
                     rows={3}
                     placeholder="สรุปสิ่งที่จะได้เรียนในบทนี้"
                     className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30 resize-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 mb-1 block">หมวดหมู่</label>
+                  <input
+                    value={lessonForm.category}
+                    onChange={(e) => setLessonForm((p) => ({ ...p, category: e.target.value }))}
+                    placeholder="เช่น ปูพื้นฐานไลฟ์สด, เทคนิคขั้นสูง"
+                    className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
                   />
                 </div>
                 <div>
