@@ -344,7 +344,10 @@ export default function LiveLessonsPage() {
   if (screen === 'lessons') return (
     <div className="min-h-screen bg-[#F5F6F8] pb-10">
       <div className="bg-[#1E3A5F] px-4 pt-10 pb-6">
-        <button onClick={() => { try { localStorage.removeItem(LS_KEY) } catch { /* */ } setScreen('name') }} className="text-white/60 text-xs mb-3">← เปลี่ยนชื่อ</button>
+        <div className="flex items-center justify-between mb-3">
+          <Link href="/" className="text-white/60 text-xs">← กลับหน้า KPI</Link>
+          <button onClick={() => { try { localStorage.removeItem(LS_KEY) } catch { /* */ } setScreen('name') }} className="text-white/60 text-xs">เปลี่ยนชื่อ</button>
+        </div>
         <h1 className="text-white text-xl font-bold">บทเรียนออนไลน์</h1>
         <p className="text-white/70 text-sm mt-0.5">สวัสดี {viewerName} 👋</p>
         <div className="mt-4 bg-white/10 rounded-xl p-3">
