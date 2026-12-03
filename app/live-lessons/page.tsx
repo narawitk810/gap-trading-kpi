@@ -97,7 +97,7 @@ function YouTubeWatchGuard({ ytId, onUnlock }: { ytId: string; onUnlock: () => v
                 ? Math.min(100, Math.round((maxWatchedRef.current / durationRef.current) * 100))
                 : 0
               setProgress(pct)
-              if (pct >= 90) tryUnlock()
+              if (pct >= 100) tryUnlock()
             }, 500)
           } else {
             clearInterval(tickRef.current)
@@ -138,7 +138,7 @@ function YouTubeWatchGuard({ ytId, onUnlock }: { ytId: string; onUnlock: () => v
     }
   }, [ytId, initPlayer])
 
-  const barColor = progress >= 90 ? '#16A34A' : progress >= 50 ? '#1E3A5F' : '#374151'
+  const barColor = progress >= 100 ? '#16A34A' : progress >= 50 ? '#1E3A5F' : '#374151'
 
   return (
     <div className="space-y-3">
@@ -154,9 +154,9 @@ function YouTubeWatchGuard({ ytId, onUnlock }: { ytId: string; onUnlock: () => v
           <div className="h-full rounded-full transition-all duration-500" style={{ width: `${progress}%`, backgroundColor: barColor }} />
         </div>
         <p className="text-xs text-gray-400 mt-2">
-          {progress < 90
-            ? '⚠️ ต้องดูให้ครบ 90% — ห้ามกด Seek กระโดดข้าม'
-            : '✅ ดูครบแล้ว! กดบันทึกได้เลย'}
+          {progress < 100
+            ? '⚠️ ต้องดูให้ครบ 100% — ห้ามกด Seek กระโดดข้าม'
+            : '✅ ดูครบแล้ว! กำลังบันทึก...'}
         </p>
         {isPlaying && progress < 90 && <p className="text-xs text-[#1E3A5F] mt-1 font-medium">▶ กำลังดูอยู่...</p>}
       </div>
