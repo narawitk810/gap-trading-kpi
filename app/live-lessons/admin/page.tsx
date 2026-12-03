@@ -88,17 +88,22 @@ export default function LiveLessonsAdminPage() {
 
   async function fetchAll() {
     setLoading(true)
-    const [lRes, qRes, aRes, vRes] = await Promise.all([
-      fetch('/api/lessons'),
-      fetch('/api/quiz-questions'),
-      fetch('/api/quiz-attempts'),
-      fetch('/api/lesson-views'),
-    ])
-    setLessons(await lRes.json())
-    setQuestions(await qRes.json())
-    setAttempts(await aRes.json())
-    setAllViews(await vRes.json())
-    setLoading(false)
+    try {
+      const [lRes, qRes, aRes, vRes] = await Promise.all([
+        fetch('/api/lessons'),
+        fetch('/api/quiz-questions'),
+        fetch('/api/quiz-attempts'),
+        fetch('/api/lesson-views'),
+      ])
+      setLessons(await lRes.json())
+      setQuestions(await qRes.json())
+      setAttempts(await aRes.json())
+      setAllViews(await vRes.json())
+    } catch {
+      /* ไม่ block UI ถ้า fetch ล้มเหลว */
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => { fetchAll() }, [])
