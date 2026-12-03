@@ -14,21 +14,21 @@ interface Lesson {
   extra_links: string
   category: string
 }
-interface QuizQuestion {
+interface QuizSet {
   id: string
-  question: string
-  options: string
-  correct_index: number
-  explanation: string
+  title: string
+  description: string
   order_index: number
 }
-interface QuizDetail {
+interface QuizQuestion {
+  id: string
+  set_id: string
   question: string
-  options: string[]
-  selected: number
-  correct: number
-  isCorrect: boolean
-  explanation: string
+  order_index: number
+}
+interface AttemptRecord {
+  set_id: string
+  completed_at: string
 }
 interface YTPlayerInstance {
   getCurrentTime(): number
@@ -37,7 +37,7 @@ interface YTPlayerInstance {
   destroy(): void
 }
 
-type Screen = 'name' | 'lessons' | 'lesson-view' | 'quiz' | 'result'
+type Screen = 'name' | 'lessons' | 'lesson-view' | 'quiz-sets' | 'quiz-attempt'
 
 function getYouTubeId(url: string): string | null {
   const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&?/\s]{11})/)
@@ -254,12 +254,13 @@ export default function LiveLessonsPage() {
   const [watchedIds, setWatchedIds] = useState<Set<string>>(new Set<string>())
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
   const [marking, setMarking] = useState(false)
-  const [questions, setQuestions] = useState<QuizQuestion[]>([])
-  const [quizAnswers, setQuizAnswers] = useState<number[]>([])
-  const [quizStep, setQuizStep] = useState(0)
-  const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean; details: QuizDetail[] } | null>(null)
+  const [quizSets, setQuizSets] = useState<QuizSet[]>([])
+  const [selectedSet, setSelectedSet] = useState<QuizSet | null>(null)
+  const [setQuestions, setSetQuestions] = useState<QuizQuestion[]>([])
+  const [textAnswers, setTextAnswers] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
-  const [myAttempts, setMyAttempts] = useState<{ score: number; total: number; passed: number; completed_at: string }[]>([])
+  const [submitDone, setSubmitDone] = useState(false)
+  const [myAttempts, setMyAttempts] = useState<AttemptRecord[]>([])
   const nameRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -273,22 +274,18 @@ export default function LiveLessonsPage() {
   useEffect(() => { if (screen === 'name') nameRef.current?.focus() }, [screen])
 
   async function loadData(name: string) {
-    const [lRes, vRes, aRes] = await Promise.all([
+    const [lRes, sRes, vRes, aRes] = await Promise.all([
       fetch('/api/lessons'),
+      fetch('/api/quiz-sets'),
       fetch(`/api/lesson-views?viewer_name=${encodeURIComponent(name)}`),
       fetch(`/api/quiz-attempts?viewer_name=${encodeURIComponent(name)}`),
     ])
     const allLessons: Lesson[] = await lRes.json()
     const watched: string[] = await vRes.json()
     setLessons(allLessons.filter((l) => l.is_active === 1))
+    setQuizSets(await sRes.json())
     setWatchedIds(new Set<string>(watched))
     setMyAttempts(await aRes.json())
-  }
-
-  async function loadQuestions() {
-    const res = await fetch('/api/quiz-questions')
-    const qs: QuizQuestion[] = await res.json()
-    setQuestions(qs); setQuizAnswers(new Array(qs.length).fill(-1)); setQuizStep(0)
   }
 
   function handleNameSubmit() {
@@ -305,21 +302,33 @@ export default function LiveLessonsPage() {
     setMarking(false)
   }
 
-  async function startQuiz() { await loadQuestions(); setQuizResult(null); setScreen('quiz') }
+  async function openQuizSet(qs: QuizSet) {
+    const res = await fetch(`/api/quiz-questions?set_id=${encodeURIComponent(qs.id)}`)
+    const qList: QuizQuestion[] = await res.json()
+    setSelectedSet(qs)
+    setSetQuestions(qList)
+    setTextAnswers(new Array(qList.length).fill(''))
+    setSubmitDone(false)
+    setScreen('quiz-attempt')
+  }
 
-  async function submitQuiz() {
+  async function submitQuizSet() {
+    if (!selectedSet) return
     setSubmitting(true)
-    const res = await fetch('/api/quiz-attempts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ viewer_name: viewerName, answers: quizAnswers }) })
-    const data = await res.json()
-    setQuizResult(data)
-    setMyAttempts((prev) => [{ score: data.score, total: data.total, passed: data.passed ? 1 : 0, completed_at: new Date().toISOString() }, ...prev])
-    setScreen('result'); setSubmitting(false)
+    await fetch('/api/quiz-attempts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ viewer_name: viewerName, set_id: selectedSet.id, answers: textAnswers }),
+    })
+    setMyAttempts((prev) => [{ set_id: selectedSet.id, completed_at: new Date().toISOString() }, ...prev])
+    setSubmitDone(true)
+    setSubmitting(false)
   }
 
   const activeLessons = lessons
   const watchedCount = activeLessons.filter((l) => watchedIds.has(l.id)).length
   const allWatched = activeLessons.length > 0 && watchedCount === activeLessons.length
-  const bestAttempt = myAttempts.length > 0 ? myAttempts.reduce((a, b) => (a.score >= b.score ? a : b)) : null
+  const submittedSetIds = new Set(myAttempts.map((a) => a.set_id).filter(Boolean))
 
   /* ---- Name ---- */
   if (screen === 'name') return (
@@ -357,10 +366,9 @@ export default function LiveLessonsPage() {
           <div className="h-2 bg-white/20 rounded-full overflow-hidden">
             <div className="h-full bg-[#16A34A] rounded-full transition-all" style={{ width: activeLessons.length > 0 ? `${(watchedCount / activeLessons.length) * 100}%` : '0%' }} />
           </div>
-          {bestAttempt && (
+          {submittedSetIds.size > 0 && (
             <div className="mt-2 text-xs text-white/80">
-              ผลข้อสอบล่าสุด: {bestAttempt.score}/{bestAttempt.total} คะแนน
-              <span className={`ml-1.5 font-bold ${bestAttempt.passed ? 'text-green-300' : 'text-red-300'}`}>{bestAttempt.passed ? '✅ ผ่าน' : '❌ ไม่ผ่าน'}</span>
+              ส่งข้อสอบแล้ว {submittedSetIds.size}/{quizSets.length} ชุด
             </div>
           )}
         </div>
@@ -414,15 +422,15 @@ export default function LiveLessonsPage() {
             )
           })
         })()}
-        {activeLessons.length > 0 && (
+        {quizSets.length > 0 && (
           <div className={`rounded-2xl p-4 ${allWatched ? 'bg-[#1E3A5F]' : 'bg-gray-100'}`}>
             <p className={`text-sm font-semibold mb-1 ${allWatched ? 'text-white' : 'text-gray-400'}`}>📝 ข้อสอบ</p>
             {!allWatched && <p className="text-xs text-gray-400">ดูให้ครบทุกบทเรียนก่อน ({watchedCount}/{activeLessons.length})</p>}
             {allWatched && (
               <>
-                <p className="text-xs text-white/70 mb-3">ดูบทเรียนครบแล้ว! พร้อมทำข้อสอบ</p>
-                <button onClick={startQuiz} className="w-full py-2.5 rounded-xl bg-white text-[#1E3A5F] font-bold text-sm">เข้าทำข้อสอบ →</button>
-                {myAttempts.length > 0 && <p className="text-xs text-white/60 text-center mt-2">ทำแล้ว {myAttempts.length} ครั้ง</p>}
+                <p className="text-xs text-white/70 mb-3">ดูบทเรียนครบแล้ว! เลือกชุดข้อสอบ</p>
+                <button onClick={() => setScreen('quiz-sets')} className="w-full py-2.5 rounded-xl bg-white text-[#1E3A5F] font-bold text-sm">เลือกชุดข้อสอบ →</button>
+                {submittedSetIds.size > 0 && <p className="text-xs text-white/60 text-center mt-2">ส่งแล้ว {submittedSetIds.size}/{quizSets.length} ชุด</p>}
               </>
             )}
           </div>
@@ -508,97 +516,88 @@ export default function LiveLessonsPage() {
     )
   }
 
-  /* ---- Quiz ---- */
-  if (screen === 'quiz') {
-    if (questions.length === 0) return (
-      <div className="min-h-screen bg-[#F5F6F8] flex flex-col items-center justify-center px-4">
-        <div className="bg-white rounded-2xl p-6 text-center max-w-sm w-full shadow-sm">
-          <p className="text-gray-500 text-sm">ยังไม่มีคำถามในข้อสอบ</p>
-          <button onClick={() => setScreen('lessons')} className="mt-4 text-[#1E3A5F] text-sm font-semibold">← กลับ</button>
-        </div>
-      </div>
-    )
-    const q = questions[quizStep]
-    const opts: string[] = JSON.parse(q.options || '[]')
-    const answered = quizAnswers[quizStep] !== -1
-    const isLast = quizStep === questions.length - 1
-    const allAnswered = quizAnswers.every((a) => a !== -1)
+  /* ---- Quiz Sets list ---- */
+  if (screen === 'quiz-sets') {
     return (
       <div className="min-h-screen bg-[#F5F6F8] pb-10">
         <div className="bg-[#1E3A5F] px-4 pt-10 pb-5">
           <button onClick={() => setScreen('lessons')} className="text-white/60 text-xs mb-3">← กลับ</button>
-          <div className="flex items-center justify-between">
-            <h1 className="text-white font-bold text-base">ข้อสอบ</h1>
-            <span className="text-white/70 text-sm">{quizStep + 1}/{questions.length}</span>
-          </div>
-          <div className="mt-3 h-1.5 bg-white/20 rounded-full overflow-hidden">
-            <div className="h-full bg-white rounded-full transition-all" style={{ width: `${((quizStep + 1) / questions.length) * 100}%` }} />
-          </div>
+          <h1 className="text-white font-bold text-lg">เลือกชุดข้อสอบ</h1>
+          <p className="text-white/70 text-sm mt-0.5">ส่งแล้ว {submittedSetIds.size}/{quizSets.length} ชุด</p>
         </div>
-        <div className="px-4 mt-5">
-          <div className="bg-white rounded-2xl p-5 shadow-sm mb-4">
-            <p className="text-xs text-[#1E3A5F] font-semibold mb-2">ข้อที่ {quizStep + 1}</p>
-            <p className="text-[#374151] font-semibold text-base leading-snug">{q.question}</p>
-          </div>
-          <div className="space-y-2.5">
-            {opts.map((opt, i) => {
-              const selected = quizAnswers[quizStep] === i
-              return (
-                <button key={i} onClick={() => setQuizAnswers((prev) => { const a = [...prev]; a[quizStep] = i; return a })}
-                  className={`w-full text-left p-4 rounded-2xl border-2 text-sm font-medium transition-all ${selected ? 'border-[#1E3A5F] bg-[#1E3A5F]/5 text-[#1E3A5F]' : 'border-[#E2E8F0] bg-white text-[#374151]'}`}>
-                  <span className={`inline-flex w-6 h-6 rounded-full items-center justify-center text-xs font-bold mr-2 ${selected ? 'bg-[#1E3A5F] text-white' : 'bg-gray-100 text-gray-500'}`}>{String.fromCharCode(65 + i)}</span>
-                  {opt}
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex gap-2 mt-5">
-            {quizStep > 0 && <button onClick={() => setQuizStep((s) => s - 1)} className="flex-1 py-3 rounded-xl border border-[#E2E8F0] bg-white text-[#374151] font-semibold text-sm">← ก่อนหน้า</button>}
-            {!isLast && <button onClick={() => setQuizStep((s) => s + 1)} disabled={!answered} className="flex-1 py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm disabled:opacity-40">ถัดไป →</button>}
-            {isLast && <button onClick={submitQuiz} disabled={!allAnswered || submitting} className="flex-1 py-3 rounded-xl bg-[#16A34A] text-white font-bold text-sm disabled:opacity-40">{submitting ? 'กำลังส่ง...' : '📤 ส่งคำตอบ'}</button>}
-          </div>
-          <div className="flex justify-center gap-1.5 mt-4 flex-wrap">
-            {questions.map((_, i) => (
-              <button key={i} onClick={() => setQuizStep(i)} className={`w-7 h-7 rounded-full text-xs font-semibold transition-all ${i === quizStep ? 'bg-[#1E3A5F] text-white' : quizAnswers[i] !== -1 ? 'bg-[#16A34A] text-white' : 'bg-gray-200 text-gray-500'}`}>{i + 1}</button>
-            ))}
-          </div>
+        <div className="px-4 mt-4 space-y-3">
+          {quizSets.length === 0 && <div className="text-center py-12 text-gray-400 text-sm">ยังไม่มีชุดข้อสอบ</div>}
+          {quizSets.map((qs) => {
+            const sent = submittedSetIds.has(qs.id)
+            return (
+              <button
+                key={qs.id}
+                onClick={() => !sent && openQuizSet(qs)}
+                className={`w-full text-left rounded-2xl p-4 shadow-sm flex items-center gap-4 ${sent ? 'bg-green-50 border border-green-200' : 'bg-white'}`}
+              >
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${sent ? 'bg-green-100' : 'bg-[#1E3A5F]/10'}`}>
+                  {sent ? '✅' : '📋'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className={`font-bold text-sm ${sent ? 'text-green-700' : 'text-[#374151]'}`}>{qs.title}</p>
+                  {qs.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{qs.description}</p>}
+                  <p className={`text-xs mt-1 font-semibold ${sent ? 'text-green-600' : 'text-[#1E3A5F]'}`}>
+                    {sent ? 'ส่งแล้ว' : 'กดเพื่อทำ →'}
+                  </p>
+                </div>
+              </button>
+            )
+          })}
         </div>
       </div>
     )
   }
 
-  /* ---- Result ---- */
-  if (screen === 'result' && quizResult) {
-    const { score, total, passed, details } = quizResult
-    const pct = total > 0 ? Math.round((score / total) * 100) : 0
+  /* ---- Quiz Attempt (open-ended) ---- */
+  if (screen === 'quiz-attempt' && selectedSet) {
+    if (submitDone) return (
+      <div className="min-h-screen bg-[#F5F6F8] flex flex-col items-center justify-center px-4">
+        <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm p-8 text-center">
+          <div className="text-5xl mb-4">🎉</div>
+          <h1 className="text-xl font-bold text-[#1E3A5F] mb-2">ส่งแล้ว!</h1>
+          <p className="text-sm text-gray-500 mb-6">ส่งคำตอบชุด &quot;{selectedSet.title}&quot; เรียบร้อยแล้ว</p>
+          <button onClick={() => setScreen('quiz-sets')} className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm">← กลับรายการชุดข้อสอบ</button>
+        </div>
+      </div>
+    )
+    const allFilled = textAnswers.every((a) => a.trim().length > 0)
     return (
       <div className="min-h-screen bg-[#F5F6F8] pb-10">
-        <div className={`px-4 pt-10 pb-6 ${passed ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`}>
-          <h1 className="text-white text-xl font-bold text-center">{passed ? '🎉 ผ่านแล้ว!' : '📖 ลองใหม่อีกครั้ง'}</h1>
-          <div className="text-center mt-3">
-            <span className="text-5xl font-bold text-white">{score}</span>
-            <span className="text-white/70 text-lg">/{total}</span>
-          </div>
-          <p className="text-center text-white/80 text-sm mt-1">{pct}% — เกณฑ์ผ่าน 70%</p>
+        <div className="bg-[#1E3A5F] px-4 pt-10 pb-5">
+          <button onClick={() => setScreen('quiz-sets')} className="text-white/60 text-xs mb-3">← กลับ</button>
+          <h1 className="text-white font-bold text-base">{selectedSet.title}</h1>
+          {selectedSet.description && <p className="text-white/70 text-xs mt-0.5">{selectedSet.description}</p>}
+          <p className="text-white/60 text-xs mt-1">{setQuestions.length} คำถาม — ตอบให้ครบแล้วกดส่ง</p>
         </div>
-        <div className="px-4 mt-4 space-y-3">
-          {details.map((d, i) => (
-            <div key={i} className={`bg-white rounded-2xl p-4 shadow-sm border-l-4 ${d.isCorrect ? 'border-[#16A34A]' : 'border-[#DC2626]'}`}>
-              <p className="text-xs font-semibold text-gray-400 mb-1">ข้อที่ {i + 1} {d.isCorrect ? '✅' : '❌'}</p>
-              <p className="text-sm font-semibold text-[#374151] mb-2">{d.question}</p>
-              <div className="space-y-1">
-                {d.options.map((opt, j) => {
-                  let cls = 'text-gray-500'
-                  if (d.correct === j) cls = 'text-[#16A34A] font-bold'
-                  else if (d.selected === j && d.correct !== j) cls = 'text-[#DC2626] line-through'
-                  return <p key={j} className={`text-xs ${cls}`}>{String.fromCharCode(65 + j)}. {opt}{d.correct === j ? ' ← เฉลย' : ''}</p>
-                })}
-              </div>
-              {d.explanation && <p className="text-xs text-[#1E3A5F] mt-2 bg-blue-50 rounded-lg px-3 py-2">{d.explanation}</p>}
+        <div className="px-4 mt-4 space-y-4">
+          {setQuestions.length === 0 && <div className="text-center py-12 text-gray-400 text-sm">ยังไม่มีคำถามในชุดนี้</div>}
+          {setQuestions.map((q, i) => (
+            <div key={q.id} className="bg-white rounded-2xl p-4 shadow-sm">
+              <p className="text-xs text-[#1E3A5F] font-semibold mb-1.5">ข้อที่ {i + 1}</p>
+              <p className="text-[#374151] font-semibold text-sm leading-snug mb-3">{q.question}</p>
+              <textarea
+                value={textAnswers[i] || ''}
+                onChange={(e) => setTextAnswers((prev) => { const a = [...prev]; a[i] = e.target.value; return a })}
+                rows={3}
+                placeholder="กรอกคำตอบของคุณที่นี่..."
+                className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30 resize-none"
+              />
             </div>
           ))}
-          <button onClick={() => setScreen('lessons')} className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm">← กลับหน้าบทเรียน</button>
-          {!passed && <button onClick={startQuiz} className="w-full py-3 rounded-xl border-2 border-[#1E3A5F] text-[#1E3A5F] font-bold text-sm">ทำข้อสอบใหม่อีกครั้ง</button>}
+          {setQuestions.length > 0 && (
+            <button
+              onClick={submitQuizSet}
+              disabled={!allFilled || submitting}
+              className="w-full py-3.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm shadow-sm disabled:opacity-40"
+            >
+              {submitting ? 'กำลังส่ง...' : '📤 ส่งคำตอบทั้งหมด'}
+            </button>
+          )}
         </div>
       </div>
     )
