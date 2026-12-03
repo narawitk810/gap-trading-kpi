@@ -336,9 +336,6 @@ export default function LiveLessonsPage() {
         <input ref={nameRef} type="text" value={nameInput} onChange={(e) => setNameInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleNameSubmit()} placeholder="กรอกชื่อเล่น"
           className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30 mb-4" />
         <button onClick={handleNameSubmit} disabled={!nameInput.trim()} className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm disabled:opacity-40">เข้าสู่บทเรียน →</button>
-        <div className="text-center mt-4">
-          <Link href="/live-lessons/admin" className="text-xs text-gray-400 underline underline-offset-2">สำหรับ Admin — จัดการบทเรียน/ข้อสอบ</Link>
-        </div>
       </div>
     </div>
   )
