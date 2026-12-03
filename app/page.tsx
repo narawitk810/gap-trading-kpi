@@ -1936,8 +1936,8 @@ export default function Home() {
           </Link>
         )}
 
-        {/* ไลฟ์สด — ปุ่มบทเรียนออนไลน์ */}
-        {formData.department === 'ไลฟ์สด' && (
+        {/* ไลฟ์สด / HR / ผู้จัดการไลฟ์สด — ปุ่มบทเรียนออนไลน์ */}
+        {['ไลฟ์สด', 'บุคคล', 'ผู้จัดการไลฟ์สด'].includes(formData.department) && (
           <Link href="/live-lessons" className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm shadow-sm">
             📚 บทเรียนออนไลน์ + ข้อสอบ
           </Link>
