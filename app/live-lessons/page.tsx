@@ -253,7 +253,6 @@ export default function LiveLessonsPage() {
   const [watchedIds, setWatchedIds] = useState<Set<string>>(new Set<string>())
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
   const [marking, setMarking] = useState(false)
-  const [videoUnlocked, setVideoUnlocked] = useState(false)
   const [questions, setQuestions] = useState<QuizQuestion[]>([])
   const [quizAnswers, setQuizAnswers] = useState<number[]>([])
   const [quizStep, setQuizStep] = useState(0)
@@ -269,9 +268,6 @@ export default function LiveLessonsPage() {
   }, [])
 
   useEffect(() => { if (screen === 'name') nameRef.current?.focus() }, [screen])
-
-  // Reset unlock when switching lessons
-  useEffect(() => { setVideoUnlocked(false) }, [selectedLesson?.id])
 
   async function loadData(name: string) {
     const [lRes, vRes, aRes] = await Promise.all([
@@ -404,7 +400,6 @@ export default function LiveLessonsPage() {
     const alreadyWatched = watchedIds.has(selectedLesson.id)
     const ytId = getYouTubeId(selectedLesson.video_url)
     const hasVideo = !!selectedLesson.video_url
-    const canMark = alreadyWatched || videoUnlocked || !hasVideo
 
     return (
       <div className="min-h-screen bg-[#F5F6F8] pb-10">
@@ -424,12 +419,12 @@ export default function LiveLessonsPage() {
               : <a href={selectedLesson.video_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 w-full py-4 rounded-xl bg-[#1E3A5F] text-white font-semibold text-sm">▶ เปิดดูคลิปวิดีโอ</a>
           )}
 
-          {/* Not yet watched → watch guard */}
+          {/* Not yet watched → watch guard (auto-marks on complete) */}
           {hasVideo && !alreadyWatched && ytId && (
-            <YouTubeWatchGuard ytId={ytId} onUnlock={() => setVideoUnlocked(true)} />
+            <YouTubeWatchGuard ytId={ytId} onUnlock={() => markWatched(selectedLesson)} />
           )}
           {hasVideo && !alreadyWatched && !ytId && (
-            <TimerWatchGuard url={selectedLesson.video_url} onUnlock={() => setVideoUnlocked(true)} />
+            <TimerWatchGuard url={selectedLesson.video_url} onUnlock={() => markWatched(selectedLesson)} />
           )}
 
           {selectedLesson.description && (
@@ -459,11 +454,19 @@ export default function LiveLessonsPage() {
           })()}
 
           {alreadyWatched
-            ? <div className="bg-[#F0FDF4] border border-[#16A34A]/30 rounded-2xl p-4 text-center"><p className="text-[#16A34A] font-bold text-sm">✅ คุณดูบทเรียนนี้แล้ว</p></div>
-            : <button onClick={() => markWatched(selectedLesson)} disabled={!canMark || marking}
-                className={`w-full py-3.5 rounded-2xl font-bold text-sm shadow-sm transition-all ${canMark ? 'bg-[#16A34A] text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
-                {marking ? 'กำลังบันทึก...' : canMark ? '✅ ดูจบแล้ว — บันทึกความคืบหน้า' : '🔒 ดูให้ครบ 90% ก่อน'}
-              </button>}
+            ? <div className="bg-[#F0FDF4] border border-[#16A34A]/30 rounded-2xl p-4 text-center">
+                <p className="text-[#16A34A] font-bold text-sm">✅ คุณดูบทเรียนนี้แล้ว</p>
+              </div>
+            : marking
+              ? <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 text-center">
+                  <p className="text-[#1E3A5F] text-sm font-semibold">⏳ กำลังบันทึก...</p>
+                </div>
+              : !hasVideo
+                ? <button onClick={() => markWatched(selectedLesson)}
+                    className="w-full py-3.5 rounded-2xl font-bold text-sm shadow-sm bg-[#16A34A] text-white">
+                    ✅ บันทึกว่าดูแล้ว
+                  </button>
+                : null}
         </div>
       </div>
     )
