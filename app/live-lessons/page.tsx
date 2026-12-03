@@ -263,8 +263,10 @@ export default function LiveLessonsPage() {
 
   useEffect(() => {
     const saved = getSavedName()
-    if (saved) { setViewerName(saved); loadData(saved); setScreen('lessons') }
-    else nameRef.current?.focus()
+    if (saved) {
+      setViewerName(saved); loadData(saved); setScreen('lessons')
+      fetch('/api/viewers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: saved }) })
+    } else nameRef.current?.focus()
   }, [])
 
   useEffect(() => { if (screen === 'name') nameRef.current?.focus() }, [screen])
