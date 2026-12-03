@@ -460,7 +460,7 @@ export default function AdminDashboard() {
     }
   }
 
-  const [activeTab, setActiveTab] = useState<'kpi' | 'requests' | 'complaints' | 'wage' | 'tax' | 'restock' | 'stock-arrival' | 'codes' | 'promo' | 'equipment' | 'meetings' | 'adjust-rank' | 'preorder' | 'tournament-creds' | 'tournament-schedule' | 'announcements' | 'tcg-rewards' | 'tcg-members' | 'tcg-bookings' | 'leave'>('kpi')
+  const [activeTab, setActiveTab] = useState<'kpi' | 'requests' | 'complaints' | 'wage' | 'tax' | 'restock' | 'stock-arrival' | 'codes' | 'promo' | 'equipment' | 'meetings' | 'adjust-rank' | 'preorder' | 'tournament-creds' | 'tournament-schedule' | 'announcements' | 'tcg-rewards' | 'tcg-members' | 'tcg-bookings' | 'leave' | 'lessons'>('kpi')
   const [announcements, setAnnouncements] = useState<{ id: string; title: string; content: string; image_data: string; file_name: string; is_pinned: number; is_active: number; created_by: string; created_at: string; has_image?: number; has_file?: number; attached_file_name?: string }[]>([])
   const [loadingAnnouncements, setLoadingAnnouncements] = useState(false)
   const [tcgGames, setTcgGames] = useState<{ id: string; name: string; short_name: string }[]>([])
@@ -688,6 +688,28 @@ export default function AdminDashboard() {
   const [rankCodeInput, setRankCodeInput] = useState('')
   const [rankCodeError, setRankCodeError] = useState('')
 
+  // Lessons states
+  type AdminLesson = { id: string; title: string; description: string; video_url: string; order_index: number; is_active: number; created_at: string }
+  type AdminQuizQ = { id: string; question: string; options: string; correct_index: number; explanation: string; order_index: number }
+  type AdminAttemptSum = { viewer_name: string; attempt_count: number; best_score: number; total: number; passed: number; last_at: string }
+  const [adminLessons, setAdminLessons] = useState<AdminLesson[]>([])
+  const [adminQuizQs, setAdminQuizQs] = useState<AdminQuizQ[]>([])
+  const [adminAttempts, setAdminAttempts] = useState<AdminAttemptSum[]>([])
+  const [adminLessonViews, setAdminLessonViews] = useState<{ lesson_id: string; viewer_name: string }[]>([])
+  const [lessonsLoaded, setLessonsLoaded] = useState(false)
+  const [lessonsSubTab, setLessonsSubTab] = useState<'lessons' | 'quiz' | 'results'>('lessons')
+  const defaultLF = { title: '', description: '', video_url: '', order_index: 0, is_active: true }
+  const defaultQF = { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '', order_index: 0 }
+  const [lessonForm, setLessonForm] = useState(defaultLF)
+  const [editingLesson, setEditingLesson] = useState<AdminLesson | null>(null)
+  const [showLessonForm, setShowLessonForm] = useState(false)
+  const [savingLessonAdmin, setSavingLessonAdmin] = useState(false)
+  const [adminQForm, setAdminQForm] = useState(defaultQF)
+  const [editingAdminQ, setEditingAdminQ] = useState<AdminQuizQ | null>(null)
+  const [showAdminQForm, setShowAdminQForm] = useState(false)
+  const [savingAdminQ, setSavingAdminQ] = useState(false)
+  const [lessonResultFilter, setLessonResultFilter] = useState('')
+
   // Pre-order states
   const [preorderProducts, setPreorderProducts] = useState<PreorderProduct[]>([])
   const [preorderOrders, setPreorderOrders] = useState<PreorderOrder[]>([])
@@ -719,6 +741,54 @@ export default function AdminDashboard() {
       setTournamentEvents(data.events || [])
     } catch { /* */ }
     finally { setLoadingTournamentEvents(false) }
+  }
+
+  async function fetchLessonsData() {
+    try {
+      const [lRes, qRes, aRes, vRes] = await Promise.all([
+        fetch('/api/lessons'),
+        fetch('/api/quiz-questions'),
+        fetch('/api/quiz-attempts'),
+        fetch('/api/lesson-views'),
+      ])
+      setAdminLessons(await lRes.json())
+      setAdminQuizQs(await qRes.json())
+      setAdminAttempts(await aRes.json())
+      setAdminLessonViews(await vRes.json())
+      setLessonsLoaded(true)
+    } catch { /* */ }
+  }
+
+  async function saveLessonAdmin() {
+    setSavingLessonAdmin(true)
+    const method = editingLesson ? 'PUT' : 'POST'
+    const url = editingLesson ? `/api/lessons/${editingLesson.id}` : '/api/lessons'
+    await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lessonForm) })
+    await fetchLessonsData()
+    setShowLessonForm(false); setEditingLesson(null); setLessonForm(defaultLF)
+    setSavingLessonAdmin(false)
+  }
+
+  async function deleteLessonAdmin(id: string) {
+    if (!confirm('ลบบทเรียนนี้?')) return
+    await fetch(`/api/lessons/${id}`, { method: 'DELETE' })
+    await fetchLessonsData()
+  }
+
+  async function saveAdminQ() {
+    setSavingAdminQ(true)
+    const method = editingAdminQ ? 'PUT' : 'POST'
+    const url = editingAdminQ ? `/api/quiz-questions/${editingAdminQ.id}` : '/api/quiz-questions'
+    await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...adminQForm, options: adminQForm.options.filter(Boolean) }) })
+    await fetchLessonsData()
+    setShowAdminQForm(false); setEditingAdminQ(null); setAdminQForm(defaultQF)
+    setSavingAdminQ(false)
+  }
+
+  async function deleteAdminQ(id: string) {
+    if (!confirm('ลบคำถามนี้?')) return
+    await fetch(`/api/quiz-questions/${id}`, { method: 'DELETE' })
+    await fetchLessonsData()
   }
 
   function parsePreorderImages(raw: string): PreorderImgPair[] {
@@ -1988,6 +2058,16 @@ export default function AdminDashboard() {
             }`}
           >
             📋 ขอแจ้งลา
+          </button>
+          <button
+            onClick={() => { setActiveTab('lessons'); if (!lessonsLoaded) fetchLessonsData() }}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
+              activeTab === 'lessons'
+                ? 'bg-white text-[#1E3A5F]'
+                : 'text-white/70 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            📚 บทเรียน
           </button>
         </div>
       </div>
@@ -7978,6 +8058,211 @@ export default function AdminDashboard() {
                   </div>
                 )
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Lessons Tab */}
+      {activeTab === 'lessons' && (
+        <div className="max-w-4xl mx-auto px-4 py-6">
+          <div className="flex gap-2 mb-5">
+            {(['lessons', 'quiz', 'results'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setLessonsSubTab(t)}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${lessonsSubTab === t ? 'bg-[#1E3A5F] text-white' : 'bg-white text-[#374151] border border-[#E2E8F0]'}`}
+              >
+                {t === 'lessons' ? `📚 บทเรียน (${adminLessons.length})` : t === 'quiz' ? `📝 ข้อสอบ (${adminQuizQs.length})` : '📊 ผลการเรียน'}
+              </button>
+            ))}
+          </div>
+
+          {lessonsSubTab === 'lessons' && (
+            <div className="space-y-3">
+              <button
+                onClick={() => { setEditingLesson(null); setLessonForm(defaultLF); setShowLessonForm(true) }}
+                className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm"
+              >
+                + เพิ่มบทเรียนใหม่
+              </button>
+
+              {showLessonForm && (
+                <div className="bg-white rounded-2xl p-5 shadow-sm space-y-3 border border-[#E2E8F0]">
+                  <p className="font-bold text-[#374151]">{editingLesson ? 'แก้ไขบทเรียน' : 'เพิ่มบทเรียนใหม่'}</p>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">ชื่อบทเรียน *</label>
+                    <input
+                      value={lessonForm.title}
+                      onChange={(e) => setLessonForm((p) => ({ ...p, title: e.target.value }))}
+                      placeholder="เช่น บทที่ 1 — เทคนิคการไลฟ์สด"
+                      className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">URL คลิปวิดีโอ (YouTube / TikTok)</label>
+                    <input
+                      value={lessonForm.video_url}
+                      onChange={(e) => setLessonForm((p) => ({ ...p, video_url: e.target.value }))}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
+                    />
+                    {lessonForm.video_url && (() => {
+                      const m = lessonForm.video_url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&?/\s]{11})/)
+                      return m ? (
+                        <div className="relative mt-2" style={{ paddingBottom: '30%' }}>
+                          <iframe className="absolute inset-0 w-full h-full rounded-xl" src={`https://www.youtube.com/embed/${m[1]}?rel=0`} allowFullScreen />
+                        </div>
+                      ) : <p className="text-xs text-gray-400 mt-1">ลิงก์ไม่ใช่ YouTube — พนักงานจะเห็นเป็นปุ่มเปิดลิงก์</p>
+                    })()}
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">คำอธิบาย</label>
+                    <textarea
+                      value={lessonForm.description}
+                      onChange={(e) => setLessonForm((p) => ({ ...p, description: e.target.value }))}
+                      rows={3}
+                      placeholder="สรุปสิ่งที่จะได้เรียนในบทนี้"
+                      className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none"
+                    />
+                  </div>
+                  <div className="flex gap-3">
+                    <div className="flex-1">
+                      <label className="text-xs font-semibold text-gray-500 mb-1 block">ลำดับ</label>
+                      <input
+                        type="number"
+                        value={lessonForm.order_index}
+                        onChange={(e) => setLessonForm((p) => ({ ...p, order_index: Number(e.target.value) }))}
+                        className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 mt-5">
+                      <input type="checkbox" checked={lessonForm.is_active} onChange={(e) => setLessonForm((p) => ({ ...p, is_active: e.target.checked }))} className="w-5 h-5 accent-[#1E3A5F]" id="adm-lesson-active" />
+                      <label htmlFor="adm-lesson-active" className="text-sm text-[#374151]">เปิดให้พนักงานดู</label>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <button onClick={() => { setShowLessonForm(false); setEditingLesson(null); setLessonForm(defaultLF) }} className="flex-1 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-gray-500">ยกเลิก</button>
+                    <button onClick={saveLessonAdmin} disabled={savingLessonAdmin || !lessonForm.title.trim()} className="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm disabled:opacity-40">{savingLessonAdmin ? 'กำลังบันทึก...' : 'บันทึก'}</button>
+                  </div>
+                </div>
+              )}
+
+              {adminLessons.length === 0 && !showLessonForm && (
+                <div className="bg-white rounded-2xl py-16 text-center text-gray-400 text-sm shadow-sm">ยังไม่มีบทเรียน</div>
+              )}
+              {adminLessons.map((l) => (
+                <div key={l.id} className="bg-white rounded-2xl p-4 shadow-sm flex items-start gap-3">
+                  <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${l.is_active ? 'bg-[#1E3A5F] text-white' : 'bg-gray-200 text-gray-500'}`}>{l.order_index}</div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-[#374151]">{l.title}</p>
+                    {l.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{l.description}</p>}
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${l.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{l.is_active ? 'เปิด' : 'ปิด'}</span>
+                      {l.video_url && <span className="text-xs text-[#1E3A5F]">▶ มีวิดีโอ</span>}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => { setEditingLesson(l); setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1 }); setShowLessonForm(true) }}
+                      className="text-sm text-[#1E3A5F] font-semibold px-3 py-1.5 rounded-lg bg-[#1E3A5F]/5"
+                    >แก้ไข</button>
+                    <button onClick={() => deleteLessonAdmin(l.id)} className="text-sm text-[#DC2626] font-semibold px-3 py-1.5 rounded-lg bg-red-50">ลบ</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {lessonsSubTab === 'quiz' && (
+            <div className="space-y-3">
+              <button onClick={() => { setEditingAdminQ(null); setAdminQForm(defaultQF); setShowAdminQForm(true) }} className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm">+ เพิ่มคำถามใหม่</button>
+
+              {showAdminQForm && (
+                <div className="bg-white rounded-2xl p-5 shadow-sm space-y-3 border border-[#E2E8F0]">
+                  <p className="font-bold text-[#374151]">{editingAdminQ ? 'แก้ไขคำถาม' : 'เพิ่มคำถามใหม่'}</p>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">คำถาม *</label>
+                    <textarea value={adminQForm.question} onChange={(e) => setAdminQForm((p) => ({ ...p, question: e.target.value }))} rows={3} placeholder="กรอกคำถาม" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">ตัวเลือก (กดตัวอักษร = เฉลย)</label>
+                    <div className="space-y-2">
+                      {adminQForm.options.map((opt, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <button onClick={() => setAdminQForm((p) => ({ ...p, correct_index: i }))} className={`w-7 h-7 rounded-full text-xs font-bold flex-shrink-0 ${adminQForm.correct_index === i ? 'bg-[#16A34A] text-white' : 'bg-gray-100 text-gray-500'}`}>{String.fromCharCode(65 + i)}</button>
+                          <input value={opt} onChange={(e) => setAdminQForm((p) => { const o = [...p.options]; o[i] = e.target.value; return { ...p, options: o } })} placeholder={`ตัวเลือก ${String.fromCharCode(65 + i)}`} className="flex-1 border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">คำอธิบายเฉลย (ไม่บังคับ)</label>
+                    <textarea value={adminQForm.explanation} onChange={(e) => setAdminQForm((p) => ({ ...p, explanation: e.target.value }))} rows={2} placeholder="อธิบายว่าทำไมคำตอบนี้ถึงถูก" className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 mb-1 block">ลำดับ</label>
+                    <input type="number" value={adminQForm.order_index} onChange={(e) => setAdminQForm((p) => ({ ...p, order_index: Number(e.target.value) }))} className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none" />
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <button onClick={() => { setShowAdminQForm(false); setEditingAdminQ(null); setAdminQForm(defaultQF) }} className="flex-1 py-2.5 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-gray-500">ยกเลิก</button>
+                    <button onClick={saveAdminQ} disabled={savingAdminQ || !adminQForm.question.trim() || adminQForm.options.filter(Boolean).length < 2} className="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm disabled:opacity-40">{savingAdminQ ? 'กำลังบันทึก...' : 'บันทึก'}</button>
+                  </div>
+                </div>
+              )}
+
+              {adminQuizQs.length === 0 && !showAdminQForm && <div className="bg-white rounded-2xl py-16 text-center text-gray-400 text-sm shadow-sm">ยังไม่มีคำถาม</div>}
+              {adminQuizQs.map((q, i) => {
+                const opts: string[] = JSON.parse(q.options || '[]')
+                return (
+                  <div key={q.id} className="bg-white rounded-2xl p-4 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center flex-shrink-0">{q.order_index || i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-[#374151]">{q.question}</p>
+                        <div className="mt-1 space-y-0.5">
+                          {opts.map((opt, j) => <p key={j} className={`text-xs ${j === q.correct_index ? 'text-[#16A34A] font-bold' : 'text-gray-400'}`}>{String.fromCharCode(65 + j)}. {opt} {j === q.correct_index && '✓'}</p>)}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => { const os: string[] = JSON.parse(q.options || '[]'); while (os.length < 4) os.push(''); setEditingAdminQ(q); setAdminQForm({ question: q.question, options: os, correct_index: q.correct_index, explanation: q.explanation, order_index: q.order_index }); setShowAdminQForm(true) }} className="text-sm text-[#1E3A5F] font-semibold px-3 py-1.5 rounded-lg bg-[#1E3A5F]/5">แก้ไข</button>
+                        <button onClick={() => deleteAdminQ(q.id)} className="text-sm text-[#DC2626] font-semibold px-3 py-1.5 rounded-lg bg-red-50">ลบ</button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {lessonsSubTab === 'results' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#1E3A5F]">{adminLessons.filter((l) => l.is_active).length}</p><p className="text-xs text-gray-400">บทเรียน</p></div>
+                <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#1E3A5F]">{adminQuizQs.length}</p><p className="text-xs text-gray-400">ข้อสอบ</p></div>
+                <div className="bg-white rounded-2xl p-4 text-center shadow-sm"><p className="text-2xl font-bold text-[#16A34A]">{adminAttempts.filter((a) => a.passed).length}</p><p className="text-xs text-gray-400">ผ่านแล้ว</p></div>
+              </div>
+              <input type="text" value={lessonResultFilter} onChange={(e) => setLessonResultFilter(e.target.value)} placeholder="ค้นหาชื่อพนักงาน..." className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm bg-white focus:outline-none" />
+              {adminAttempts.filter((a) => !lessonResultFilter || a.viewer_name.includes(lessonResultFilter)).map((a) => {
+                const viewCount = adminLessonViews.filter((v) => v.viewer_name === a.viewer_name).length
+                const totalActive = adminLessons.filter((l) => l.is_active).length
+                const pct = a.total > 0 ? Math.round((a.best_score / a.total) * 100) : 0
+                return (
+                  <div key={a.viewer_name} className="bg-white rounded-2xl p-4 shadow-sm">
+                    <div className="flex items-start justify-between">
+                      <div><p className="font-bold text-[#374151]">{a.viewer_name}</p><p className="text-xs text-gray-400 mt-0.5">ดูบทเรียน {viewCount}/{totalActive} · ทำข้อสอบ {a.attempt_count} ครั้ง</p></div>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${a.passed ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{a.passed ? '✅ ผ่าน' : '❌ ไม่ผ่าน'}</span>
+                    </div>
+                    {a.total > 0 && (
+                      <div className="mt-3">
+                        <div className="flex justify-between text-xs text-gray-400 mb-1"><span>คะแนนสูงสุด</span><span>{a.best_score}/{a.total} ({pct}%)</span></div>
+                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${pct >= 70 ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`} style={{ width: `${pct}%` }} /></div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+              {adminAttempts.length === 0 && <div className="bg-white rounded-2xl py-16 text-center text-gray-400 text-sm shadow-sm">ยังไม่มีผลการเรียน</div>}
             </div>
           )}
         </div>
