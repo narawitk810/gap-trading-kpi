@@ -423,16 +423,11 @@ export default function LiveLessonsPage() {
           })
         })()}
         {quizSets.length > 0 && (
-          <div className={`rounded-2xl p-4 ${allWatched ? 'bg-[#1E3A5F]' : 'bg-gray-100'}`}>
-            <p className={`text-sm font-semibold mb-1 ${allWatched ? 'text-white' : 'text-gray-400'}`}>📝 ข้อสอบ</p>
-            {!allWatched && <p className="text-xs text-gray-400">ดูให้ครบทุกบทเรียนก่อน ({watchedCount}/{activeLessons.length})</p>}
-            {allWatched && (
-              <>
-                <p className="text-xs text-white/70 mb-3">ดูบทเรียนครบแล้ว! เลือกชุดข้อสอบ</p>
-                <button onClick={() => setScreen('quiz-sets')} className="w-full py-2.5 rounded-xl bg-white text-[#1E3A5F] font-bold text-sm">เลือกชุดข้อสอบ →</button>
-                {submittedSetIds.size > 0 && <p className="text-xs text-white/60 text-center mt-2">ส่งแล้ว {submittedSetIds.size}/{quizSets.length} ชุด</p>}
-              </>
-            )}
+          <div className="rounded-2xl p-4 bg-[#1E3A5F]">
+            <p className="text-sm font-semibold mb-1 text-white">📝 ข้อสอบ</p>
+            <p className="text-xs text-white/70 mb-3">เลือกชุดข้อสอบที่ต้องการทำ</p>
+            <button onClick={() => setScreen('quiz-sets')} className="w-full py-2.5 rounded-xl bg-white text-[#1E3A5F] font-bold text-sm">เลือกชุดข้อสอบ →</button>
+            {submittedSetIds.size > 0 && <p className="text-xs text-white/60 text-center mt-2">ส่งแล้ว {submittedSetIds.size}/{quizSets.length} ชุด</p>}
           </div>
         )}
       </div>
