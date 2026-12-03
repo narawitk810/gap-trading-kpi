@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 52
+const SCHEMA_VERSION = 53
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -878,6 +878,52 @@ export async function ensureSchema(): Promise<void> {
       id         TEXT PRIMARY KEY,
       image_data TEXT NOT NULL,
       created_at TEXT NOT NULL
+    )
+  `)
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS lessons (
+      id          TEXT PRIMARY KEY,
+      title       TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      video_url   TEXT NOT NULL DEFAULT '',
+      order_index INTEGER NOT NULL DEFAULT 0,
+      is_active   INTEGER NOT NULL DEFAULT 1,
+      created_at  TEXT NOT NULL
+    )
+  `)
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS lesson_views (
+      id           TEXT PRIMARY KEY,
+      lesson_id    TEXT NOT NULL,
+      viewer_name  TEXT NOT NULL,
+      completed_at TEXT NOT NULL DEFAULT ''
+    )
+  `)
+  try { await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_views_unique ON lesson_views(lesson_id, viewer_name)`) } catch { /* exists */ }
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS quiz_questions (
+      id            TEXT PRIMARY KEY,
+      question      TEXT NOT NULL,
+      options       TEXT NOT NULL DEFAULT '[]',
+      correct_index INTEGER NOT NULL DEFAULT 0,
+      explanation   TEXT NOT NULL DEFAULT '',
+      order_index   INTEGER NOT NULL DEFAULT 0,
+      created_at    TEXT NOT NULL
+    )
+  `)
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS quiz_attempts (
+      id           TEXT PRIMARY KEY,
+      viewer_name  TEXT NOT NULL,
+      answers      TEXT NOT NULL DEFAULT '[]',
+      score        INTEGER NOT NULL DEFAULT 0,
+      total        INTEGER NOT NULL DEFAULT 0,
+      passed       INTEGER NOT NULL DEFAULT 0,
+      completed_at TEXT NOT NULL
     )
   `)
 

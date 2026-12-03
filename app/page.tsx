@@ -1936,6 +1936,13 @@ export default function Home() {
           </Link>
         )}
 
+        {/* ไลฟ์สด — ปุ่มบทเรียนออนไลน์ */}
+        {formData.department === 'ไลฟ์สด' && (
+          <Link href="/live-lessons" className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-bold text-sm shadow-sm">
+            📚 บทเรียนออนไลน์ + ข้อสอบ
+          </Link>
+        )}
+
         {/* การตลาด — checklist */}
         {formData.department === 'การตลาด' && (
           <div className="bg-white rounded-2xl p-4 shadow-sm">
