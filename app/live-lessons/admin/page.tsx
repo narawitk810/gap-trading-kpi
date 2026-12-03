@@ -417,7 +417,6 @@ export default function LiveLessonsAdminPage() {
             {/* Set list */}
             {quizSets.map((s) => {
               const setQs = questions.filter((q) => q.set_id === s.id)
-              const isExpanded = expandedSetId === s.id
               return (
                 <div key={s.id} className="bg-white rounded-2xl shadow-sm overflow-hidden">
                   {/* Set header */}
@@ -430,73 +429,57 @@ export default function LiveLessonsAdminPage() {
                       {s.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{s.description}</p>}
                       <p className="text-xs text-[#1E3A5F] mt-1">{setQs.length} คำถาม</p>
                     </div>
-                    <div className="flex flex-col gap-1.5 flex-shrink-0">
+                    <div className="flex gap-1.5 flex-shrink-0">
                       <button
                         onClick={() => { setEditingSet(s); setSetForm({ title: s.title, description: s.description, order_index: s.order_index }); setShowSetForm(true) }}
                         className="text-xs text-[#1E3A5F] font-semibold px-2 py-1 rounded-lg bg-[#1E3A5F]/5"
                       >แก้ไข</button>
                       <button onClick={() => deleteSet(s.id)} className="text-xs text-[#DC2626] font-semibold px-2 py-1 rounded-lg bg-red-50">ลบ</button>
-                      <button
-                        onClick={() => setExpandedSetId(isExpanded ? null : s.id)}
-                        className="text-xs text-gray-500 font-semibold px-2 py-1 rounded-lg bg-gray-100"
-                      >{isExpanded ? '▲ ซ่อน' : '▼ คำถาม'}</button>
                     </div>
                   </div>
 
-                  {/* Expanded questions */}
-                  {isExpanded && (
-                    <div className="border-t border-[#E2E8F0] p-3 space-y-2 bg-gray-50">
+                  {/* Questions — always visible */}
+                  <div className="border-t border-[#E2E8F0] p-3 space-y-2 bg-gray-50">
+                    {setQs.map((q, qi) => (
+                      <div key={q.id} className="bg-white rounded-xl p-3 flex items-start gap-2 border border-[#E2E8F0]">
+                        <span className="w-6 h-6 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center flex-shrink-0">{q.order_index || qi + 1}</span>
+                        <p className="flex-1 text-sm text-[#374151] leading-snug">{q.question}</p>
+                        <div className="flex gap-1 flex-shrink-0">
+                          <button
+                            onClick={() => { setEditingQ(q); setQForm({ question: q.question, order_index: q.order_index }); setShowQFormForSet(s.id) }}
+                            className="text-xs text-[#1E3A5F] font-semibold px-2 py-1 rounded-lg bg-[#1E3A5F]/5"
+                          >แก้ไข</button>
+                          <button onClick={() => deleteQuestion(q.id)} className="text-xs text-[#DC2626] font-semibold px-2 py-1 rounded-lg bg-red-50">ลบ</button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Inline add question form */}
+                    {showQFormForSet === s.id ? (
+                      <div className="bg-white rounded-xl p-3 space-y-2 border-2 border-[#1E3A5F]/30">
+                        <p className="font-bold text-[#374151] text-xs">{editingQ ? 'แก้ไขคำถาม' : '+ คำถามใหม่'}</p>
+                        <textarea
+                          value={qForm.question}
+                          onChange={(e) => setQForm((p) => ({ ...p, question: e.target.value }))}
+                          rows={3}
+                          placeholder="กรอกคำถาม..."
+                          autoFocus
+                          className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30 resize-none"
+                        />
+                        <div className="flex gap-2">
+                          <button onClick={() => { setShowQFormForSet(null); setEditingQ(null); setQForm(defaultQForm) }} className="flex-1 py-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-gray-500">ยกเลิก</button>
+                          <button onClick={() => saveQuestion(s.id)} disabled={savingQ || !qForm.question.trim()} className="flex-1 py-2 rounded-xl bg-[#1E3A5F] text-white font-bold text-xs disabled:opacity-40">
+                            {savingQ ? 'กำลังบันทึก...' : 'บันทึก'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
                       <button
                         onClick={() => { setEditingQ(null); setQForm(defaultQForm); setShowQFormForSet(s.id) }}
-                        className="w-full py-2 rounded-xl bg-[#1E3A5F]/10 text-[#1E3A5F] font-bold text-xs"
+                        className="w-full py-2.5 rounded-xl border-2 border-dashed border-[#1E3A5F]/30 text-[#1E3A5F] font-bold text-xs hover:bg-[#1E3A5F]/5 transition-colors"
                       >+ เพิ่มคำถาม</button>
-
-                      {showQFormForSet === s.id && (
-                        <div className="bg-white rounded-xl p-3 space-y-2 border border-[#E2E8F0]">
-                          <p className="font-bold text-[#374151] text-xs">{editingQ ? 'แก้ไขคำถาม' : 'เพิ่มคำถามใหม่'}</p>
-                          <textarea
-                            value={qForm.question}
-                            onChange={(e) => setQForm((p) => ({ ...p, question: e.target.value }))}
-                            rows={3}
-                            placeholder="กรอกคำถาม"
-                            className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30 resize-none"
-                          />
-                          <div>
-                            <label className="text-xs text-gray-500">ลำดับ</label>
-                            <input
-                              type="number"
-                              value={qForm.order_index}
-                              onChange={(e) => setQForm((p) => ({ ...p, order_index: Number(e.target.value) }))}
-                              className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 text-sm focus:outline-none mt-1"
-                            />
-                          </div>
-                          <div className="flex gap-2">
-                            <button onClick={() => { setShowQFormForSet(null); setEditingQ(null); setQForm(defaultQForm) }} className="flex-1 py-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-gray-500">ยกเลิก</button>
-                            <button onClick={() => saveQuestion(s.id)} disabled={savingQ || !qForm.question.trim()} className="flex-1 py-2 rounded-xl bg-[#1E3A5F] text-white font-bold text-xs disabled:opacity-40">
-                              {savingQ ? 'กำลังบันทึก...' : 'บันทึก'}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {setQs.length === 0 && showQFormForSet !== s.id && (
-                        <p className="text-center text-xs text-gray-400 py-3">ยังไม่มีคำถามในชุดนี้</p>
-                      )}
-                      {setQs.map((q, qi) => (
-                        <div key={q.id} className="bg-white rounded-xl p-3 flex items-start gap-2 border border-[#E2E8F0]">
-                          <span className="w-6 h-6 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center flex-shrink-0">{q.order_index || qi + 1}</span>
-                          <p className="flex-1 text-sm text-[#374151] leading-snug">{q.question}</p>
-                          <div className="flex gap-1 flex-shrink-0">
-                            <button
-                              onClick={() => { setEditingQ(q); setQForm({ question: q.question, order_index: q.order_index }); setShowQFormForSet(s.id) }}
-                              className="text-xs text-[#1E3A5F] font-semibold px-2 py-1 rounded-lg bg-[#1E3A5F]/5"
-                            >แก้ไข</button>
-                            <button onClick={() => deleteQuestion(q.id)} className="text-xs text-[#DC2626] font-semibold px-2 py-1 rounded-lg bg-red-50">ลบ</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               )
             })}
