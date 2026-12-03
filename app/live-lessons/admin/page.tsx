@@ -160,11 +160,23 @@ export default function LiveLessonsAdminPage() {
     setShowQForm(true)
   }
 
-  const filteredAttempts = filterName.trim()
-    ? attempts.filter((a) => a.viewer_name.toLowerCase().includes(filterName.toLowerCase()))
-    : attempts
-
   const totalLessons = lessons.filter((l) => l.is_active).length
+
+  // รวมทุกคนที่เคยดูบทเรียน หรือทำข้อสอบ
+  const allViewerNames = Array.from(new Set([
+    ...allViews.map((v) => v.viewer_name),
+    ...attempts.map((a) => a.viewer_name),
+  ]))
+
+  const viewerStats = allViewerNames.map((name) => {
+    const watchedSet = new Set(allViews.filter((v) => v.viewer_name === name).map((v) => v.lesson_id))
+    const attempt = attempts.find((a) => a.viewer_name === name) || null
+    return { name, watchedCount: watchedSet.size, attempt }
+  }).sort((a, b) => b.watchedCount - a.watchedCount || a.name.localeCompare(b.name, 'th'))
+
+  const filteredViewerStats = filterName.trim()
+    ? viewerStats.filter((s) => s.name.toLowerCase().includes(filterName.toLowerCase()))
+    : viewerStats
 
   if (loading) {
     return (
@@ -430,51 +442,85 @@ export default function LiveLessonsAdminPage() {
             />
 
             {/* Summary stats */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <div className="bg-white rounded-2xl p-3 text-center shadow-sm">
-                <p className="text-2xl font-bold text-[#1E3A5F]">{totalLessons}</p>
+                <p className="text-xl font-bold text-[#1E3A5F]">{allViewerNames.length}</p>
+                <p className="text-xs text-gray-400">ผู้เรียน</p>
+              </div>
+              <div className="bg-white rounded-2xl p-3 text-center shadow-sm">
+                <p className="text-xl font-bold text-[#1E3A5F]">{totalLessons}</p>
                 <p className="text-xs text-gray-400">บทเรียน</p>
               </div>
               <div className="bg-white rounded-2xl p-3 text-center shadow-sm">
-                <p className="text-2xl font-bold text-[#1E3A5F]">{questions.length}</p>
-                <p className="text-xs text-gray-400">ข้อสอบ</p>
+                <p className="text-xl font-bold text-[#374151]">{viewerStats.filter((s) => totalLessons > 0 && s.watchedCount >= totalLessons).length}</p>
+                <p className="text-xs text-gray-400">ดูครบ</p>
               </div>
               <div className="bg-white rounded-2xl p-3 text-center shadow-sm">
-                <p className="text-2xl font-bold text-[#16A34A]">{attempts.filter((a) => a.passed).length}</p>
-                <p className="text-xs text-gray-400">ผ่านแล้ว</p>
+                <p className="text-xl font-bold text-[#16A34A]">{attempts.filter((a) => a.passed).length}</p>
+                <p className="text-xs text-gray-400">สอบผ่าน</p>
               </div>
             </div>
 
-            {filteredAttempts.length === 0 && (
-              <div className="text-center py-10 text-gray-400 text-sm">ยังไม่มีผลการเรียน</div>
+            {filteredViewerStats.length === 0 && (
+              <div className="text-center py-10 text-gray-400 text-sm">ยังไม่มีผู้เรียน</div>
             )}
-            {filteredAttempts.map((a) => {
-              const viewCount = allViews.filter((v) => v.viewer_name === a.viewer_name).length
-              const pct = a.total > 0 ? Math.round((a.best_score / a.total) * 100) : 0
+            {filteredViewerStats.map((s, idx) => {
+              const lessonPct = totalLessons > 0 ? Math.round((s.watchedCount / totalLessons) * 100) : 0
+              const quizPct = s.attempt && s.attempt.total > 0
+                ? Math.round((s.attempt.best_score / s.attempt.total) * 100)
+                : 0
+              const lessonDone = totalLessons > 0 && s.watchedCount >= totalLessons
               return (
-                <div key={a.viewer_name} className="bg-white rounded-2xl p-4 shadow-sm">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-bold text-[#374151] text-sm">{a.viewer_name}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">ดูบทเรียน {viewCount}/{totalLessons} บท · ทำข้อสอบ {a.attempt_count} ครั้ง</p>
+                <div key={s.name} className="bg-white rounded-2xl p-4 shadow-sm">
+                  {/* Header row */}
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-full bg-[#1E3A5F]/10 text-[#1E3A5F] text-xs font-bold flex items-center justify-center flex-shrink-0">{idx + 1}</span>
+                      <p className="font-bold text-[#374151] text-sm">{s.name}</p>
                     </div>
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${a.passed ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                      {a.passed ? '✅ ผ่าน' : '❌ ไม่ผ่าน'}
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      s.attempt?.passed ? 'bg-green-50 text-green-700'
+                      : s.attempt ? 'bg-red-50 text-red-700'
+                      : lessonDone ? 'bg-blue-50 text-blue-700'
+                      : 'bg-gray-100 text-gray-500'
+                    }`}>
+                      {s.attempt?.passed ? '✅ สอบผ่าน'
+                        : s.attempt ? '❌ สอบไม่ผ่าน'
+                        : lessonDone ? '📝 รอสอบ'
+                        : '⏳ กำลังเรียน'}
                     </span>
                   </div>
-                  {a.total > 0 && (
-                    <div className="mt-3">
-                      <div className="flex justify-between text-xs text-gray-400 mb-1">
-                        <span>คะแนนสูงสุด</span>
-                        <span>{a.best_score}/{a.total} ({pct}%)</span>
+
+                  {/* Lesson progress */}
+                  <div className="mb-2">
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-gray-500 font-medium">บทเรียน</span>
+                      <span className={`font-bold ${lessonDone ? 'text-[#16A34A]' : 'text-[#1E3A5F]'}`}>{s.watchedCount}/{totalLessons} บท ({lessonPct}%)</span>
+                    </div>
+                    <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${lessonPct}%`, backgroundColor: lessonDone ? '#16A34A' : '#1E3A5F' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quiz results (if attempted) */}
+                  {s.attempt ? (
+                    <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-gray-500 font-medium">ข้อสอบ (ทำ {s.attempt.attempt_count} ครั้ง)</span>
+                        <span className={`font-bold ${quizPct >= 70 ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>{s.attempt.best_score}/{s.attempt.total} ({quizPct}%)</span>
                       </div>
-                      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${pct >= 70 ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`}
-                          style={{ width: `${pct}%` }}
+                          className="h-full rounded-full transition-all"
+                          style={{ width: `${quizPct}%`, backgroundColor: quizPct >= 70 ? '#16A34A' : '#DC2626' }}
                         />
                       </div>
                     </div>
+                  ) : (
+                    <p className="text-xs text-gray-400 mt-2">{lessonDone ? 'ยังไม่ได้ทำข้อสอบ' : 'ยังไม่ครบทุกบทเรียน'}</p>
                   )}
                 </div>
               )
