@@ -180,7 +180,7 @@ export default function LiveLessonsPage() {
             <h1 className="text-xl font-bold text-[#1E3A5F]">บทเรียนออนไลน์</h1>
             <p className="text-sm text-gray-500 mt-1">แผนกไลฟ์สด — GAP TRADING</p>
           </div>
-          <label className="block text-sm font-semibold text-[#374151] mb-1.5">ชื่อเล่นของคุณ</label>
+          <label className="block text-sm font-semibold text-[#374151] mb-1.5">ชื่อเล่นของคุณ <span className="text-xs font-normal text-gray-400">(กรอกเหมือนเดิมทุกครั้ง พิมพ์เล็ก/ใหญ่ มีผล)</span></label>
           <input
             ref={nameRef}
             type="text"
