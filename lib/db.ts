@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 53
+const SCHEMA_VERSION = 54
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -902,6 +902,7 @@ export async function ensureSchema(): Promise<void> {
     )
   `)
   try { await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_views_unique ON lesson_views(lesson_id, viewer_name)`) } catch { /* exists */ }
+  try { await db.execute(`ALTER TABLE lessons ADD COLUMN extra_links TEXT NOT NULL DEFAULT '[]'`) } catch { /* exists */ }
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS quiz_questions (

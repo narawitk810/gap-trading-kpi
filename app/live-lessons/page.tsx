@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 
 interface Lesson {
   id: string
@@ -9,6 +10,7 @@ interface Lesson {
   video_url: string
   order_index: number
   is_active: number
+  extra_links: string
 }
 
 interface QuizQuestion {
@@ -197,6 +199,11 @@ export default function LiveLessonsPage() {
           >
             เข้าสู่บทเรียน →
           </button>
+          <div className="text-center mt-4">
+            <Link href="/live-lessons/admin" className="text-xs text-gray-400 underline underline-offset-2">
+              สำหรับ Admin — จัดการบทเรียน/ข้อสอบ
+            </Link>
+          </div>
         </div>
       </div>
     )
@@ -314,6 +321,33 @@ export default function LiveLessonsPage() {
               <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{selectedLesson.description}</p>
             </div>
           )}
+          {/* Extra links */}
+          {(() => {
+            const links: { label: string; url: string }[] = JSON.parse(selectedLesson.extra_links || '[]')
+            if (!links.length) return null
+            return (
+              <div className="bg-white rounded-2xl p-4 shadow-sm">
+                <p className="text-sm font-semibold text-[#374151] mb-3">🔗 ลิงก์ที่เกี่ยวข้อง</p>
+                <div className="space-y-2">
+                  {links.map((lk, i) => (
+                    <a
+                      key={i}
+                      href={lk.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-[#1E3A5F]/5 border border-[#1E3A5F]/10 text-sm font-medium text-[#1E3A5F]"
+                    >
+                      <span>{lk.label || lk.url}</span>
+                      <svg className="w-4 h-4 flex-shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
+
           {watched ? (
             <div className="bg-[#F0FDF4] border border-[#16A34A]/30 rounded-2xl p-4 text-center">
               <p className="text-[#16A34A] font-bold text-sm">✅ คุณดูบทเรียนนี้แล้ว</p>

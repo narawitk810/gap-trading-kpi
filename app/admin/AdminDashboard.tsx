@@ -698,7 +698,7 @@ export default function AdminDashboard() {
   const [adminLessonViews, setAdminLessonViews] = useState<{ lesson_id: string; viewer_name: string }[]>([])
   const [lessonsLoaded, setLessonsLoaded] = useState(false)
   const [lessonsSubTab, setLessonsSubTab] = useState<'lessons' | 'quiz' | 'results'>('lessons')
-  const defaultLF = { title: '', description: '', video_url: '', order_index: 0, is_active: true }
+  const defaultLF = { title: '', description: '', video_url: '', order_index: 0, is_active: true, extra_links: [] as { label: string; url: string }[] }
   const defaultQF = { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '', order_index: 0 }
   const [lessonForm, setLessonForm] = useState(defaultLF)
   const [editingLesson, setEditingLesson] = useState<AdminLesson | null>(null)
@@ -8126,6 +8126,35 @@ export default function AdminDashboard() {
                       className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm focus:outline-none resize-none"
                     />
                   </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-gray-500">ลิงก์ที่เกี่ยวข้อง (เว็บ / แอป)</label>
+                      <button
+                        onClick={() => setLessonForm((p) => ({ ...p, extra_links: [...p.extra_links, { label: '', url: '' }] }))}
+                        className="text-xs text-[#1E3A5F] font-bold px-2 py-1 rounded-lg bg-[#1E3A5F]/5"
+                      >+ เพิ่มลิงก์</button>
+                    </div>
+                    {lessonForm.extra_links.map((lk, idx) => (
+                      <div key={idx} className="flex gap-2 mb-2">
+                        <input
+                          value={lk.label}
+                          onChange={(e) => setLessonForm((p) => { const ls = [...p.extra_links]; ls[idx] = { ...ls[idx], label: e.target.value }; return { ...p, extra_links: ls } })}
+                          placeholder="ชื่อ (เช่น TCG Republic)"
+                          className="w-32 border border-[#E2E8F0] rounded-xl px-2 py-2 text-sm focus:outline-none flex-shrink-0"
+                        />
+                        <input
+                          value={lk.url}
+                          onChange={(e) => setLessonForm((p) => { const ls = [...p.extra_links]; ls[idx] = { ...ls[idx], url: e.target.value }; return { ...p, extra_links: ls } })}
+                          placeholder="https://..."
+                          className="flex-1 border border-[#E2E8F0] rounded-xl px-2 py-2 text-sm focus:outline-none"
+                        />
+                        <button
+                          onClick={() => setLessonForm((p) => ({ ...p, extra_links: p.extra_links.filter((_, i) => i !== idx) }))}
+                          className="text-[#DC2626] text-sm px-2"
+                        >✕</button>
+                      </div>
+                    ))}
+                  </div>
                   <div className="flex gap-3">
                     <div className="flex-1">
                       <label className="text-xs font-semibold text-gray-500 mb-1 block">ลำดับ</label>
@@ -8164,7 +8193,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => { setEditingLesson(l); setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1 }); setShowLessonForm(true) }}
+                      onClick={() => { setEditingLesson(l); setLessonForm({ title: l.title, description: l.description, video_url: l.video_url, order_index: l.order_index, is_active: l.is_active === 1, extra_links: JSON.parse((l as unknown as { extra_links?: string }).extra_links || '[]') }); setShowLessonForm(true) }}
                       className="text-sm text-[#1E3A5F] font-semibold px-3 py-1.5 rounded-lg bg-[#1E3A5F]/5"
                     >แก้ไข</button>
                     <button onClick={() => deleteLessonAdmin(l.id)} className="text-sm text-[#DC2626] font-semibold px-3 py-1.5 rounded-lg bg-red-50">ลบ</button>
