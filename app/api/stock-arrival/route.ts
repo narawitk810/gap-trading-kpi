@@ -65,11 +65,13 @@ export async function POST(request: NextRequest) {
       body.note?.trim() ? `📝 ${body.note.trim()}` : '',
       'ดูระบบ: https://gap-trading-kpi.vercel.app',
     ].filter(Boolean).join('\n')
-    fetch('https://api.line.me/v2/bot/message/push', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ to: groupId, messages: [{ type: 'text', text: msg }] }),
-    }).catch(() => {})
+    try {
+      await fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ to: groupId, messages: [{ type: 'text', text: msg }] }),
+      })
+    } catch { /* LINE failure ต้องไม่กระทบ response */ }
   }
 
   return NextResponse.json({ id }, { status: 201 })
