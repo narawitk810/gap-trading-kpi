@@ -21,33 +21,49 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let body: { imageBase64?: string; nickname?: string }
+  let body: { images?: string[]; imageBase64?: string; nickname?: string }
   try { body = await request.json() } catch {
     return NextResponse.json({ error: 'ข้อมูลไม่ถูกต้อง' }, { status: 400 })
   }
 
-  const { imageBase64, nickname } = body
+  // รองรับทั้ง array (ใหม่) และ single imageBase64 (legacy)
+  const images: string[] = body.images?.length
+    ? body.images
+    : body.imageBase64?.startsWith('data:')
+      ? [body.imageBase64]
+      : []
+
+  if (images.length === 0) return NextResponse.json({ error: 'กรุณาแนบรูปก่อน' }, { status: 400 })
+  if (images.length > 4) return NextResponse.json({ error: 'แนบได้สูงสุด 4 รูป' }, { status: 400 })
+
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN
   const groupId = process.env.LINE_GROUP_ID_MANAGEMENT
   if (!token || !groupId) return NextResponse.json({ error: 'LINE ยังไม่ได้ตั้งค่า' }, { status: 500 })
-  if (!imageBase64?.startsWith('data:')) return NextResponse.json({ error: 'กรุณาแนบรูปก่อน' }, { status: 400 })
 
   await ensureSchema()
   const db = getDb()
-  const id = generateId()
-  await db.execute({
-    sql: 'INSERT INTO live_manager_reports (id, image_data, created_at) VALUES (?, ?, ?)',
-    args: [id, imageBase64, new Date().toISOString()],
-  })
+  const now = new Date().toISOString()
 
-  const imageUrl = `${BASE_URL}/api/live-manager-report?id=${id}`
-  const now = new Date()
-  const date = now.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
-  const time = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
-  const messages = [
-    { type: 'image', originalContentUrl: imageUrl, previewImageUrl: imageUrl },
-    { type: 'text', text: `รายงานการประชุม เสริมทักษะการขาย ปรับทัศนคติ\n📅 ${date}\n⏰ ${time}` },
-  ]
+  // บันทึกทุกรูปลง DB แล้วได้ URL สำหรับส่ง LINE
+  const imageUrls: string[] = []
+  for (const imgData of images) {
+    const id = generateId()
+    await db.execute({
+      sql: 'INSERT INTO live_manager_reports (id, image_data, created_at) VALUES (?, ?, ?)',
+      args: [id, imgData, now],
+    })
+    imageUrls.push(`${BASE_URL}/api/live-manager-report?id=${id}`)
+  }
+
+  const nowDate = new Date()
+  const date = nowDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
+  const time = nowDate.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+
+  // LINE รองรับ max 5 messages ต่อ push: รูป 1-4 + ข้อความ 1
+  const messages: object[] = imageUrls.map((url) => ({
+    type: 'image', originalContentUrl: url, previewImageUrl: url,
+  }))
+  messages.push({ type: 'text', text: `รายงานการประชุม เสริมทักษะการขาย ปรับทัศนคติ\n📅 ${date}\n⏰ ${time}` })
 
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',

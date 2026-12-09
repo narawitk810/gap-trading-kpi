@@ -368,8 +368,7 @@ export default function Home() {
   const [marketingChecklist, setMarketingChecklist] = useState({ newProductDiscount: false, tiktokAiPromo: false, topFiveProducts: false })
   const [storeManagerChecklist, setStoreManagerChecklist] = useState({ postNewProduct: false, postTournament: false, postTournamentResult: false, genAiUsed: false })
   const [liveManagerChecklist, setLiveManagerChecklist] = useState({ callLowRoi: false })
-  const [liveManagerImagePreview, setLiveManagerImagePreview] = useState<string | null>(null)
-  const [liveManagerImage, setLiveManagerImage] = useState<string | null>(null)
+  const [liveManagerImages, setLiveManagerImages] = useState<string[]>([])
   const [liveManagerUploading, setLiveManagerUploading] = useState(false)
   const [liveManagerReporting, setLiveManagerReporting] = useState(false)
   const [liveManagerReported, setLiveManagerReported] = useState(false)
@@ -575,7 +574,7 @@ export default function Home() {
     if (formData.department === 'การตลาด' && (!marketingChecklist.newProductDiscount || !marketingChecklist.tiktokAiPromo || !marketingChecklist.topFiveProducts)) e.marketingChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
     if (formData.department === 'ผู้จัดการหน้าร้าน' && (!storeManagerChecklist.postNewProduct || !storeManagerChecklist.postTournament || !storeManagerChecklist.postTournamentResult || !storeManagerChecklist.genAiUsed)) e.storeManagerChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
     if (formData.department === 'ผู้จัดการไลฟ์สด' && !liveManagerChecklist.callLowRoi) e.liveManagerChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
-    if (formData.department === 'ผู้จัดการไลฟ์สด' && !liveManagerImage) e.liveManagerImage = 'กรุณาแนบรูปก่อนส่ง'
+    if (formData.department === 'ผู้จัดการไลฟ์สด' && liveManagerImages.length === 0) e.liveManagerImage = 'กรุณาแนบรูปอย่างน้อย 1 รูปก่อนส่ง'
     if (formData.department === 'บุคคล' && !hrChecklist.interviewNewStaff) e.hrChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
     if (formData.department === 'บุคคล' && !hrImage) e.hrImage = 'กรุณาแนบรูปก่อนส่ง'
     if (formData.department === 'แพค' && (!packChecklist.restockSchedule || !packChecklist.cleanWarehouse || !packChecklist.organizeShelf)) e.packChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
@@ -625,7 +624,7 @@ export default function Home() {
     }
     if (formData.department === 'ผู้จัดการไลฟ์สด' && extra_data) {
       extra_data.checklist = liveManagerChecklist
-      if (liveManagerImage) extra_data.image_data = liveManagerImage
+      if (liveManagerImages.length > 0) extra_data.image_data = liveManagerImages[0]
     }
     if (formData.department === 'บุคคล' && extra_data) {
       extra_data.checklist = hrChecklist
@@ -742,8 +741,7 @@ export default function Home() {
     setMarketingChecklist({ newProductDiscount: false, tiktokAiPromo: false, topFiveProducts: false })
     setStoreManagerChecklist({ postNewProduct: false, postTournament: false, postTournamentResult: false, genAiUsed: false })
     setLiveManagerChecklist({ callLowRoi: false })
-    setLiveManagerImagePreview(null)
-    setLiveManagerImage(null)
+    setLiveManagerImages([])
     setPackChecklist({ restockSchedule: false, cleanWarehouse: false, organizeShelf: false })
     setStockChecklist({ newStockFirst: false })
     setCreativeMonthlyChecklist({ openchatActivity: false })
@@ -2038,88 +2036,86 @@ export default function Home() {
               <p className="text-[#DC2626] text-xs mt-2">{(errors as Record<string, string>).liveManagerChecklist}</p>
             )}
             <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
-              <p className="text-xs font-semibold text-[#374151] mb-2">แนบรูป (เซลฟี่กับพนักงานลดความตึงเครียด) <span className="text-[#DC2626]">*</span></p>
+              <p className="text-xs font-semibold text-[#374151] mb-2">แนบรูป (เซลฟี่กับพนักงานลดความตึงเครียด) <span className="text-[#DC2626]">*</span> <span className="font-normal text-gray-400">1–4 รูป</span></p>
               {(errors as Record<string, string>).liveManagerImage && (
                 <p className="text-[#DC2626] text-xs mb-2">{(errors as Record<string, string>).liveManagerImage}</p>
               )}
-              {liveManagerImagePreview ? (
-                <div className="space-y-2">
-                  <img src={liveManagerImagePreview} alt="preview" className="w-full max-h-48 object-contain rounded-xl border border-[#E2E8F0]" />
-                  <div className="flex items-center gap-3">
-                    {false ? null : (
-                      <button
-                        type="button"
-                        disabled={liveManagerReporting || !liveManagerImage}
-                        onClick={async () => {
-                          if (!liveManagerImage) return
-                          setLiveManagerReporting(true)
-                          try {
-                            const res = await fetch('/api/live-manager-report', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ imageBase64: liveManagerImage, nickname: formData.nickname }),
-                            })
-                            if (res.ok) {
-                              setLiveManagerReported(true)
-                            } else {
-                              const d = await res.json()
-                              alert(d.error || 'ส่ง LINE ไม่สำเร็จ กรุณาลองใหม่')
-                            }
-                          } catch (err) {
-                            alert('เกิดข้อผิดพลาด: ' + (err instanceof Error ? err.message : String(err)))
-                          } finally {
-                            setLiveManagerReporting(false)
-                          }
-                        }}
-                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${liveManagerReported ? 'bg-[#16A34A] text-white' : 'bg-[#1E3A5F] text-white active:bg-[#1E3A5F]/80'} disabled:opacity-50`}
-                      >
-                        {liveManagerReporting ? 'กำลังส่ง...' : liveManagerReported ? '✓ ส่งแล้ว' : 'รายงาน'}
-                      </button>
-                    )}
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                {liveManagerImages.map((img, idx) => (
+                  <div key={idx} className="relative rounded-xl overflow-hidden border border-[#E2E8F0] aspect-square">
+                    <img src={img} alt={`รูป ${idx + 1}`} className="w-full h-full object-cover" />
                     <button
                       type="button"
-                      onClick={() => { setLiveManagerImagePreview(null); setLiveManagerImage(null); setLiveManagerReported(false); setLiveManagerUploading(false) }}
-                      className="text-xs text-gray-400 underline"
-                    >
-                      ลบรูป
-                    </button>
+                      onClick={() => { setLiveManagerImages((prev) => prev.filter((_, i) => i !== idx)); setLiveManagerReported(false) }}
+                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 text-white text-xs flex items-center justify-center"
+                    >✕</button>
                   </div>
-                </div>
-              ) : (
-                <label className="flex items-center gap-2 cursor-pointer border border-dashed border-[#E2E8F0] rounded-xl px-3 py-2.5 hover:border-[#1E3A5F]/50 transition-colors">
-                  <span className="text-lg">📷</span>
-                  <span className="text-xs text-gray-500">ถ่ายรูปหรือเลือกจากคลัง</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setLiveManagerReported(false)
-                      const reader = new FileReader()
-                      reader.onload = (ev) => {
-                        const img = new Image()
-                        img.onload = () => {
-                          const MAX = 800
-                          let w = img.width, h = img.height
-                          if (w > MAX || h > MAX) {
-                            if (w > h) { h = Math.round((h * MAX) / w); w = MAX }
-                            else { w = Math.round((w * MAX) / h); h = MAX }
+                ))}
+                {liveManagerImages.length < 4 && (
+                  <label className="flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-[#E2E8F0] rounded-xl aspect-square hover:border-[#1E3A5F]/40 transition-colors">
+                    <span className="text-2xl">📷</span>
+                    <span className="text-xs text-gray-400 mt-1">เพิ่มรูป</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setLiveManagerReported(false)
+                        const reader = new FileReader()
+                        reader.onload = (ev) => {
+                          const img = new Image()
+                          img.onload = () => {
+                            const MAX = 800
+                            let w = img.width, h = img.height
+                            if (w > MAX || h > MAX) {
+                              if (w > h) { h = Math.round((h * MAX) / w); w = MAX }
+                              else { w = Math.round((w * MAX) / h); h = MAX }
+                            }
+                            const canvas = document.createElement('canvas')
+                            canvas.width = w; canvas.height = h
+                            canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
+                            const compressed = canvas.toDataURL('image/jpeg', 0.7)
+                            setLiveManagerImages((prev) => [...prev, compressed])
                           }
-                          const canvas = document.createElement('canvas')
-                          canvas.width = w; canvas.height = h
-                          canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
-                          const compressed = canvas.toDataURL('image/jpeg', 0.7)
-                          setLiveManagerImagePreview(compressed)
-                          setLiveManagerImage(compressed)
+                          img.src = ev.target!.result as string
                         }
-                        img.src = ev.target!.result as string
+                        reader.readAsDataURL(file)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+              {liveManagerImages.length > 0 && (
+                <button
+                  type="button"
+                  disabled={liveManagerReporting}
+                  onClick={async () => {
+                    setLiveManagerReporting(true)
+                    try {
+                      const res = await fetch('/api/live-manager-report', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ images: liveManagerImages, nickname: formData.nickname }),
+                      })
+                      if (res.ok) {
+                        setLiveManagerReported(true)
+                      } else {
+                        const d = await res.json()
+                        alert(d.error || 'ส่ง LINE ไม่สำเร็จ กรุณาลองใหม่')
                       }
-                      reader.readAsDataURL(file)
-                    }}
-                  />
-                </label>
+                    } catch (err) {
+                      alert('เกิดข้อผิดพลาด: ' + (err instanceof Error ? err.message : String(err)))
+                    } finally {
+                      setLiveManagerReporting(false)
+                    }
+                  }}
+                  className={`w-full py-2 rounded-xl text-xs font-semibold transition-colors ${liveManagerReported ? 'bg-[#16A34A] text-white' : 'bg-[#1E3A5F] text-white active:bg-[#1E3A5F]/80'} disabled:opacity-50`}
+                >
+                  {liveManagerReporting ? 'กำลังส่ง...' : liveManagerReported ? '✓ ส่งรูปแล้ว' : `📤 รายงาน (${liveManagerImages.length} รูป)`}
+                </button>
               )}
             </div>
           </div>
