@@ -372,6 +372,9 @@ export default function Home() {
   const [liveManagerUploading, setLiveManagerUploading] = useState(false)
   const [liveManagerReporting, setLiveManagerReporting] = useState(false)
   const [liveManagerReported, setLiveManagerReported] = useState(false)
+  const [showLMHistory, setShowLMHistory] = useState(false)
+  const [lmHistory, setLmHistory] = useState<{ id: string; created_at: string }[]>([])
+  const [lmHistoryLoading, setLmHistoryLoading] = useState(false)
   const [hrChecklist, setHrChecklist] = useState({ interviewNewStaff: false })
   const [hrImagePreview, setHrImagePreview] = useState<string | null>(null)
   const [hrImage, setHrImage] = useState<string | null>(null)
@@ -721,6 +724,16 @@ export default function Home() {
     setExtra({ clipLinks: links })
   }
 
+
+  async function openLMHistory() {
+    setShowLMHistory(true)
+    setLmHistoryLoading(true)
+    try {
+      const res = await fetch(`/api/live-manager-report?list=1&nickname=${encodeURIComponent(formData.nickname)}`)
+      setLmHistory(await res.json())
+    } catch { setLmHistory([]) }
+    setLmHistoryLoading(false)
+  }
 
   function resetForm() {
     setFormData({
@@ -2036,7 +2049,12 @@ export default function Home() {
               <p className="text-[#DC2626] text-xs mt-2">{(errors as Record<string, string>).liveManagerChecklist}</p>
             )}
             <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
-              <p className="text-xs font-semibold text-[#374151] mb-2">แนบรูป (เซลฟี่กับพนักงานลดความตึงเครียด) <span className="text-[#DC2626]">*</span> <span className="font-normal text-gray-400">1–4 รูป</span></p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold text-[#374151]">แนบรูป (เซลฟี่กับพนักงานลดความตึงเครียด) <span className="text-[#DC2626]">*</span> <span className="font-normal text-gray-400">1–4 รูป</span></p>
+                {formData.nickname && (
+                  <button type="button" onClick={openLMHistory} className="text-xs text-[#1E3A5F] underline flex-shrink-0 ml-2">ประวัติ</button>
+                )}
+              </div>
               {(errors as Record<string, string>).liveManagerImage && (
                 <p className="text-[#DC2626] text-xs mb-2">{(errors as Record<string, string>).liveManagerImage}</p>
               )}
@@ -3433,6 +3451,44 @@ export default function Home() {
               >
                 {priceCheckLoading ? '⏳ กำลังวิเคราะห์...' : '🔍 เปิด Taobao / eBay / Shopee'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal ประวัติการส่งรูป ผู้จัดการไลฟ์สด */}
+      {showLMHistory && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-end justify-center" onClick={(e) => { if (e.target === e.currentTarget) setShowLMHistory(false) }}>
+          <div className="bg-white rounded-t-2xl w-full max-w-sm shadow-2xl flex flex-col" style={{ maxHeight: '75vh' }}>
+            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between flex-shrink-0">
+              <p className="font-bold text-[#1E3A5F]">📷 ประวัติการส่งรูป</p>
+              <button onClick={() => setShowLMHistory(false)} className="text-gray-400 text-xl leading-none">✕</button>
+            </div>
+            <div className="overflow-y-auto flex-1 px-4 py-3 space-y-3">
+              {lmHistoryLoading && (
+                <p className="text-sm text-gray-400 text-center py-8">กำลังโหลด...</p>
+              )}
+              {!lmHistoryLoading && lmHistory.length === 0 && (
+                <p className="text-sm text-gray-400 text-center py-8">ยังไม่มีประวัติการส่งรูป</p>
+              )}
+              {!lmHistoryLoading && lmHistory.map((row) => {
+                const d = new Date(row.created_at)
+                const dateStr = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
+                const timeStr = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+                return (
+                  <div key={row.id} className="flex items-center gap-3 bg-[#F5F6F8] rounded-xl p-3">
+                    <img
+                      src={`/api/live-manager-report?id=${row.id}`}
+                      alt="thumbnail"
+                      className="w-14 h-14 rounded-lg object-cover flex-shrink-0 border border-[#E2E8F0]"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-[#374151]">{dateStr}</p>
+                      <p className="text-xs text-gray-400">{timeStr}</p>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>

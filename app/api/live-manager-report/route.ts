@@ -5,10 +5,22 @@ const BASE_URL = 'https://gap-trading-kpi.vercel.app'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
-  const id = searchParams.get('id')
-  if (!id) return new Response(null, { status: 404 })
   await ensureSchema()
   const db = getDb()
+
+  // list mode: ?list=1&nickname=X
+  if (searchParams.get('list') === '1') {
+    const nickname = searchParams.get('nickname') || ''
+    const result = await db.execute({
+      sql: 'SELECT id, created_at FROM live_manager_reports WHERE nickname=? ORDER BY created_at DESC LIMIT 50',
+      args: [nickname],
+    })
+    return NextResponse.json(result.rows)
+  }
+
+  // proxy mode: ?id=X
+  const id = searchParams.get('id')
+  if (!id) return new Response(null, { status: 404 })
   const row = await db.execute({ sql: 'SELECT image_data FROM live_manager_reports WHERE id=?', args: [id] })
   const dataUri = row.rows[0]?.image_data as string | undefined
   if (!dataUri) return new Response(null, { status: 404 })
@@ -46,11 +58,12 @@ export async function POST(request: NextRequest) {
 
   // บันทึกทุกรูปลง DB แล้วได้ URL สำหรับส่ง LINE
   const imageUrls: string[] = []
+  const nicknameVal = (body.nickname?.trim()) || ''
   for (const imgData of images) {
     const id = generateId()
     await db.execute({
-      sql: 'INSERT INTO live_manager_reports (id, image_data, created_at) VALUES (?, ?, ?)',
-      args: [id, imgData, now],
+      sql: 'INSERT INTO live_manager_reports (id, image_data, nickname, created_at) VALUES (?, ?, ?, ?)',
+      args: [id, imgData, nicknameVal, now],
     })
     imageUrls.push(`${BASE_URL}/api/live-manager-report?id=${id}`)
   }
