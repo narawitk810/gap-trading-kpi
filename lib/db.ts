@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 58
+const SCHEMA_VERSION = 59
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -952,6 +952,9 @@ export async function ensureSchema(): Promise<void> {
 
   // v58 — nickname tracking for live_manager_reports history
   try { await db.execute(`ALTER TABLE live_manager_reports ADD COLUMN nickname TEXT NOT NULL DEFAULT ''`) } catch { /* exists */ }
+
+  // v59 — source column to separate HR vs live manager reports
+  try { await db.execute(`ALTER TABLE live_manager_reports ADD COLUMN source TEXT NOT NULL DEFAULT 'live_manager'`) } catch { /* exists */ }
 
   await db.execute(`INSERT OR REPLACE INTO _meta (key, value) VALUES ('schema_version', '${SCHEMA_VERSION}')`)
   g.dbVersion = SCHEMA_VERSION

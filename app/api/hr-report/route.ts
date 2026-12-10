@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   if (searchParams.get('list') === '1') {
     const nickname = searchParams.get('nickname') || ''
     const result = await db.execute({
-      sql: 'SELECT id, created_at FROM live_manager_reports WHERE nickname=? ORDER BY created_at DESC LIMIT 50',
+      sql: `SELECT id, created_at FROM live_manager_reports WHERE nickname=? AND source='hr' ORDER BY created_at DESC LIMIT 50`,
       args: [nickname],
     })
     return NextResponse.json(result.rows)
@@ -47,8 +47,8 @@ export async function POST(request: NextRequest) {
   const id = generateId()
   const now = new Date().toISOString()
   await db.execute({
-    sql: 'INSERT INTO live_manager_reports (id, image_data, nickname, created_at) VALUES (?, ?, ?, ?)',
-    args: [id, imageBase64, nickname?.trim() || '', now],
+    sql: 'INSERT INTO live_manager_reports (id, image_data, nickname, source, created_at) VALUES (?, ?, ?, ?, ?)',
+    args: [id, imageBase64, nickname?.trim() || '', 'hr', now],
   })
 
   const imageUrl = `${BASE_URL}/api/hr-report?id=${id}`
