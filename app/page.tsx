@@ -380,6 +380,9 @@ export default function Home() {
   const [hrImage, setHrImage] = useState<string | null>(null)
   const [hrReporting, setHrReporting] = useState(false)
   const [hrReported, setHrReported] = useState(false)
+  const [showHRHistory, setShowHRHistory] = useState(false)
+  const [hrHistory, setHrHistory] = useState<{ id: string; created_at: string }[]>([])
+  const [hrHistoryLoading, setHrHistoryLoading] = useState(false)
   const [packChecklist, setPackChecklist] = useState({ restockSchedule: false, cleanWarehouse: false, organizeShelf: false })
   const [stockChecklist, setStockChecklist] = useState({ newStockFirst: false })
   const [priceCheckOpen, setPriceCheckOpen] = useState(false)
@@ -724,6 +727,16 @@ export default function Home() {
     setExtra({ clipLinks: links })
   }
 
+
+  async function openHRHistory() {
+    setShowHRHistory(true)
+    setHrHistoryLoading(true)
+    try {
+      const res = await fetch(`/api/hr-report?list=1&nickname=${encodeURIComponent(formData.nickname)}`)
+      setHrHistory(await res.json())
+    } catch { setHrHistory([]) }
+    setHrHistoryLoading(false)
+  }
 
   async function openLMHistory() {
     setShowLMHistory(true)
@@ -2373,7 +2386,8 @@ export default function Home() {
               <p className="text-[#DC2626] text-xs mt-2">{(errors as Record<string, string>).hrChecklist}</p>
             )}
             <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
-              <p className="text-xs font-semibold text-[#374151] mb-2">แนบรูป <span className="text-[#DC2626]">*</span></p>
+              <p className="text-xs font-semibold text-[#374151] mb-1">แนบรูป <span className="text-[#DC2626]">*</span></p>
+              <button type="button" onClick={openHRHistory} className="text-xs text-[#1E3A5F] underline mb-2 block">📋 ดูประวัติการส่งรูป</button>
               {(errors as Record<string, string>).hrImage && (
                 <p className="text-[#DC2626] text-xs mb-2">{(errors as Record<string, string>).hrImage}</p>
               )}
@@ -3447,6 +3461,44 @@ export default function Home() {
               >
                 {priceCheckLoading ? '⏳ กำลังวิเคราะห์...' : '🔍 เปิด Taobao / eBay / Shopee'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal ประวัติการส่งรูป บุคคล (HR) */}
+      {showHRHistory && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-end justify-center" onClick={(e) => { if (e.target === e.currentTarget) setShowHRHistory(false) }}>
+          <div className="bg-white rounded-t-2xl w-full max-w-sm shadow-2xl flex flex-col" style={{ maxHeight: '75vh' }}>
+            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between flex-shrink-0">
+              <p className="font-bold text-[#1E3A5F]">📷 ประวัติการส่งรูป</p>
+              <button onClick={() => setShowHRHistory(false)} className="text-gray-400 text-xl leading-none">✕</button>
+            </div>
+            <div className="overflow-y-auto flex-1 px-4 py-3 space-y-3">
+              {hrHistoryLoading && (
+                <p className="text-sm text-gray-400 text-center py-8">กำลังโหลด...</p>
+              )}
+              {!hrHistoryLoading && hrHistory.length === 0 && (
+                <p className="text-sm text-gray-400 text-center py-8">ยังไม่มีประวัติการส่งรูป</p>
+              )}
+              {!hrHistoryLoading && hrHistory.map((row) => {
+                const d = new Date(row.created_at)
+                const dateStr = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
+                const timeStr = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+                return (
+                  <div key={row.id} className="flex items-center gap-3 bg-[#F5F6F8] rounded-xl p-3">
+                    <img
+                      src={`/api/hr-report?id=${row.id}`}
+                      alt="thumbnail"
+                      className="w-14 h-14 rounded-lg object-cover flex-shrink-0 border border-[#E2E8F0]"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-[#374151]">{dateStr}</p>
+                      <p className="text-xs text-gray-400">{timeStr}</p>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>
