@@ -2049,12 +2049,8 @@ export default function Home() {
               <p className="text-[#DC2626] text-xs mt-2">{(errors as Record<string, string>).liveManagerChecklist}</p>
             )}
             <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-semibold text-[#374151]">แนบรูป (เซลฟี่กับพนักงานลดความตึงเครียด) <span className="text-[#DC2626]">*</span> <span className="font-normal text-gray-400">1–4 รูป</span></p>
-                {formData.nickname && (
-                  <button type="button" onClick={openLMHistory} className="text-xs text-[#1E3A5F] underline flex-shrink-0 ml-2">ประวัติ</button>
-                )}
-              </div>
+              <p className="text-xs font-semibold text-[#374151] mb-1">แนบรูป (เซลฟี่กับพนักงานลดความตึงเครียด) <span className="text-[#DC2626]">*</span> <span className="font-normal text-gray-400">1–4 รูป</span></p>
+              <button type="button" onClick={openLMHistory} className="text-xs text-[#1E3A5F] underline mb-2 block">📋 ดูประวัติการส่งรูป</button>
               {(errors as Record<string, string>).liveManagerImage && (
                 <p className="text-[#DC2626] text-xs mb-2">{(errors as Record<string, string>).liveManagerImage}</p>
               )}
