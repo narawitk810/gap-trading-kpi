@@ -31,34 +31,47 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let body: { imageBase64?: string; nickname?: string }
+  let body: { images?: string[]; imageBase64?: string; nickname?: string }
   try { body = await request.json() } catch {
     return NextResponse.json({ error: 'ข้อมูลไม่ถูกต้อง' }, { status: 400 })
   }
 
-  const { imageBase64, nickname } = body
+  const images: string[] = body.images?.length
+    ? body.images
+    : body.imageBase64?.startsWith('data:')
+      ? [body.imageBase64]
+      : []
+
+  if (images.length === 0) return NextResponse.json({ error: 'กรุณาแนบรูปก่อน' }, { status: 400 })
+  if (images.length > 4) return NextResponse.json({ error: 'แนบได้สูงสุด 4 รูป' }, { status: 400 })
+
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN
   const groupId = process.env.LINE_GROUP_ID_MANAGEMENT
   if (!token || !groupId) return NextResponse.json({ error: 'LINE ยังไม่ได้ตั้งค่า' }, { status: 500 })
-  if (!imageBase64?.startsWith('data:')) return NextResponse.json({ error: 'กรุณาแนบรูปก่อน' }, { status: 400 })
 
   await ensureSchema()
   const db = getDb()
-  const id = generateId()
   const now = new Date().toISOString()
-  await db.execute({
-    sql: 'INSERT INTO live_manager_reports (id, image_data, nickname, source, created_at) VALUES (?, ?, ?, ?, ?)',
-    args: [id, imageBase64, nickname?.trim() || '', 'hr', now],
-  })
+  const nicknameVal = body.nickname?.trim() || ''
 
-  const imageUrl = `${BASE_URL}/api/hr-report?id=${id}`
+  const imageUrls: string[] = []
+  for (const imgData of images) {
+    const id = generateId()
+    await db.execute({
+      sql: 'INSERT INTO live_manager_reports (id, image_data, nickname, source, created_at) VALUES (?, ?, ?, ?, ?)',
+      args: [id, imgData, nicknameVal, 'hr', now],
+    })
+    imageUrls.push(`${BASE_URL}/api/hr-report?id=${id}`)
+  }
+
   const nowDate = new Date()
   const date = nowDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
   const time = nowDate.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
-  const messages = [
-    { type: 'image', originalContentUrl: imageUrl, previewImageUrl: imageUrl },
-    { type: 'text', text: `รายงานการสัมภาษณ์พนักงานใหม่\n📅 ${date}\n⏰ ${time}` },
-  ]
+
+  const messages: object[] = imageUrls.map((url) => ({
+    type: 'image', originalContentUrl: url, previewImageUrl: url,
+  }))
+  messages.push({ type: 'text', text: `รายงานการสัมภาษณ์พนักงานใหม่\n📅 ${date}\n⏰ ${time}` })
 
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',

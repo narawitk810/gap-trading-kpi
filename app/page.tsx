@@ -376,8 +376,7 @@ export default function Home() {
   const [lmHistory, setLmHistory] = useState<{ id: string; created_at: string }[]>([])
   const [lmHistoryLoading, setLmHistoryLoading] = useState(false)
   const [hrChecklist, setHrChecklist] = useState({ interviewNewStaff: false })
-  const [hrImagePreview, setHrImagePreview] = useState<string | null>(null)
-  const [hrImage, setHrImage] = useState<string | null>(null)
+  const [hrImages, setHrImages] = useState<string[]>([])
   const [hrReporting, setHrReporting] = useState(false)
   const [hrReported, setHrReported] = useState(false)
   const [showHRHistory, setShowHRHistory] = useState(false)
@@ -582,7 +581,7 @@ export default function Home() {
     if (formData.department === 'ผู้จัดการไลฟ์สด' && !liveManagerChecklist.callLowRoi) e.liveManagerChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
     if (formData.department === 'ผู้จัดการไลฟ์สด' && liveManagerImages.length === 0) e.liveManagerImage = 'กรุณาแนบรูปอย่างน้อย 1 รูปก่อนส่ง'
     if (formData.department === 'บุคคล' && !hrChecklist.interviewNewStaff) e.hrChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
-    if (formData.department === 'บุคคล' && !hrImage) e.hrImage = 'กรุณาแนบรูปก่อนส่ง'
+    if (formData.department === 'บุคคล' && hrImages.length === 0) e.hrImage = 'กรุณาแนบรูปอย่างน้อย 1 รูปก่อนส่ง'
     if (formData.department === 'แพค' && (!packChecklist.restockSchedule || !packChecklist.cleanWarehouse || !packChecklist.organizeShelf)) e.packChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
     if (formData.department === 'สต๊อค&จัดซื้อ' && !stockChecklist.newStockFirst) e.stockChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
     if (formData.department === 'ไลฟ์สด' && (!liveChecklist.promo5 || !liveChecklist.reviewReply || !liveChecklist.chatReply || !liveChecklist.prepareForPack || !liveChecklist.story1Post || !liveChecklist.content1Clip || !liveChecklist.content1FBPost || !liveChecklist.uniqueLiveLayout)) e.liveChecklist = 'กรุณาติ๊ก checklist ให้ครบก่อนส่ง'
@@ -634,7 +633,7 @@ export default function Home() {
     }
     if (formData.department === 'บุคคล' && extra_data) {
       extra_data.checklist = hrChecklist
-      if (hrImage) extra_data.image_data = hrImage
+      if (hrImages.length > 0) extra_data.image_data = hrImages[0]
     }
     if (formData.department === 'แพค' && extra_data) {
       extra_data.checklist = packChecklist
@@ -2391,82 +2390,82 @@ export default function Home() {
               {(errors as Record<string, string>).hrImage && (
                 <p className="text-[#DC2626] text-xs mb-2">{(errors as Record<string, string>).hrImage}</p>
               )}
-              {hrImagePreview ? (
-                <div className="space-y-2">
-                  <img src={hrImagePreview} alt="preview" className="w-full max-h-48 object-contain rounded-xl border border-[#E2E8F0]" />
-                  <div className="flex items-center gap-3">
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                {hrImages.map((img, idx) => (
+                  <div key={idx} className="relative rounded-xl overflow-hidden border border-[#E2E8F0] aspect-square">
+                    <img src={img} alt={`รูป ${idx + 1}`} className="w-full h-full object-cover" />
                     <button
                       type="button"
-                      disabled={hrReporting || !hrImage}
-                      onClick={async () => {
-                        if (!hrImage) return
-                        setHrReporting(true)
-                        try {
-                          const res = await fetch('/api/hr-report', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ imageBase64: hrImage, nickname: formData.nickname }),
-                          })
-                          if (res.ok) {
-                            setHrReported(true)
-                          } else {
-                            const d = await res.json()
-                            alert(d.error || 'ส่ง LINE ไม่สำเร็จ กรุณาลองใหม่')
-                          }
-                        } catch (err) {
-                          alert('เกิดข้อผิดพลาด: ' + (err instanceof Error ? err.message : String(err)))
-                        } finally {
-                          setHrReporting(false)
-                        }
-                      }}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${hrReported ? 'bg-[#16A34A] text-white' : 'bg-[#1E3A5F] text-white active:bg-[#1E3A5F]/80'} disabled:opacity-50`}
-                    >
-                      {hrReporting ? 'กำลังส่ง...' : hrReported ? '✓ ส่งแล้ว' : 'รายงาน'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setHrImagePreview(null); setHrImage(null); setHrReported(false) }}
-                      className="text-xs text-gray-400 underline"
-                    >
-                      ลบรูป
-                    </button>
+                      onClick={() => { setHrImages((prev) => prev.filter((_, i) => i !== idx)); setHrReported(false) }}
+                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 text-white text-xs flex items-center justify-center"
+                    >✕</button>
                   </div>
-                </div>
-              ) : (
-                <label className="flex items-center gap-2 cursor-pointer border border-dashed border-[#E2E8F0] rounded-xl px-3 py-2.5 hover:border-[#1E3A5F]/50 transition-colors">
-                  <span className="text-lg">📷</span>
-                  <span className="text-xs text-gray-500">ถ่ายรูปหรือเลือกจากคลัง</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setHrReported(false)
-                      const reader = new FileReader()
-                      reader.onload = (ev) => {
-                        const img = new Image()
-                        img.onload = () => {
-                          const MAX = 800
-                          let w = img.width, h = img.height
-                          if (w > MAX || h > MAX) {
-                            if (w > h) { h = Math.round((h * MAX) / w); w = MAX }
-                            else { w = Math.round((w * MAX) / h); h = MAX }
+                ))}
+                {hrImages.length < 4 && (
+                  <label className="flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-[#E2E8F0] rounded-xl aspect-square hover:border-[#1E3A5F]/40 transition-colors">
+                    <span className="text-2xl">📷</span>
+                    <span className="text-xs text-gray-400 mt-1">เพิ่มรูป</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setHrReported(false)
+                        const reader = new FileReader()
+                        reader.onload = (ev) => {
+                          const img = new Image()
+                          img.onload = () => {
+                            const MAX = 800
+                            let w = img.width, h = img.height
+                            if (w > MAX || h > MAX) {
+                              if (w > h) { h = Math.round((h * MAX) / w); w = MAX }
+                              else { w = Math.round((w * MAX) / h); h = MAX }
+                            }
+                            const canvas = document.createElement('canvas')
+                            canvas.width = w; canvas.height = h
+                            canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
+                            const compressed = canvas.toDataURL('image/jpeg', 0.7)
+                            setHrImages((prev) => [...prev, compressed])
                           }
-                          const canvas = document.createElement('canvas')
-                          canvas.width = w; canvas.height = h
-                          canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
-                          const compressed = canvas.toDataURL('image/jpeg', 0.7)
-                          setHrImagePreview(compressed)
-                          setHrImage(compressed)
+                          img.src = ev.target!.result as string
                         }
-                        img.src = ev.target!.result as string
+                        reader.readAsDataURL(file)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+              {hrImages.length > 0 && (
+                <button
+                  type="button"
+                  disabled={hrReporting}
+                  onClick={async () => {
+                    setHrReporting(true)
+                    try {
+                      const res = await fetch('/api/hr-report', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ images: hrImages, nickname: formData.nickname }),
+                      })
+                      if (res.ok) {
+                        setHrReported(true)
+                      } else {
+                        const d = await res.json()
+                        alert(d.error || 'ส่ง LINE ไม่สำเร็จ กรุณาลองใหม่')
                       }
-                      reader.readAsDataURL(file)
-                    }}
-                  />
-                </label>
+                    } catch (err) {
+                      alert('เกิดข้อผิดพลาด: ' + (err instanceof Error ? err.message : String(err)))
+                    } finally {
+                      setHrReporting(false)
+                    }
+                  }}
+                  className={`w-full py-2 rounded-xl text-xs font-semibold transition-colors ${hrReported ? 'bg-[#16A34A] text-white' : 'bg-[#1E3A5F] text-white active:bg-[#1E3A5F]/80'} disabled:opacity-50`}
+                >
+                  {hrReporting ? 'กำลังส่ง...' : hrReported ? '✓ ส่งรูปแล้ว' : `📤 รายงาน (${hrImages.length} รูป)`}
+                </button>
               )}
             </div>
           </div>
