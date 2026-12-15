@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 59
+const SCHEMA_VERSION = 60
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -955,6 +955,28 @@ export async function ensureSchema(): Promise<void> {
 
   // v59 — source column to separate HR vs live manager reports
   try { await db.execute(`ALTER TABLE live_manager_reports ADD COLUMN source TEXT NOT NULL DEFAULT 'live_manager'`) } catch { /* exists */ }
+
+  // v60 — stock inquiries: urgent stock count requests sent to LINE Stock group
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS stock_inquiries (
+      id                TEXT PRIMARY KEY,
+      inquirer_nickname TEXT NOT NULL,
+      product_name      TEXT NOT NULL,
+      note              TEXT NOT NULL DEFAULT '',
+      status            TEXT NOT NULL DEFAULT 'pending',
+      created_at        TEXT NOT NULL
+    )
+  `)
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS stock_inquiry_responses (
+      id              TEXT PRIMARY KEY,
+      inquiry_id      TEXT NOT NULL,
+      responder_name  TEXT NOT NULL,
+      quantity        TEXT NOT NULL,
+      note            TEXT NOT NULL DEFAULT '',
+      created_at      TEXT NOT NULL
+    )
+  `)
 
   await db.execute(`INSERT OR REPLACE INTO _meta (key, value) VALUES ('schema_version', '${SCHEMA_VERSION}')`)
   g.dbVersion = SCHEMA_VERSION
