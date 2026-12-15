@@ -183,30 +183,32 @@ export default function ContentProductionPage() {
         return
       }
 
-      // Adaptive threshold: noise floor = 15th percentile, speech = 15th+(85th-15th)*0.2
+      // Adaptive threshold: noise floor p15, threshold = p15 + 35% ของ dynamic range
       const sorted = [...energies].sort((a, b) => a - b)
       const p15 = sorted[Math.floor(sorted.length * 0.15)]
       const p85 = sorted[Math.floor(sorted.length * 0.85)]
-      const threshold = p15 + (p85 - p15) * 0.2
+      const threshold = p15 + (p85 - p15) * 0.35
 
-      // Label frames แล้ว smooth: เติม gap < 30 frames (300ms)
+      // Label frames แล้ว smooth: เติม gap < 50 frames (500ms) → ตัดเฉพาะ silence > 500ms
       const speech = energies.map(e => e > threshold)
       for (let i = 0; i < speech.length; i++) {
         if (speech[i]) {
           let j = i + 1
-          while (j < speech.length && !speech[j] && j - i < 30) j++
+          while (j < speech.length && !speech[j] && j - i < 50) j++
           if (j < speech.length && speech[j]) for (let k = i + 1; k < j; k++) speech[k] = true
         }
       }
       setDeadAirProgress(50)
 
-      // สร้าง segments จาก labeled frames
+      // สร้าง segments จาก labeled frames (กรองเก็บเฉพาะ segment ยาว > 0.3s)
       const rawSegments: { start: number; end: number }[] = []
       let segStart = -1
       for (let i = 0; i <= speech.length; i++) {
         if (i < speech.length && speech[i] && segStart < 0) segStart = i
         else if ((i === speech.length || !speech[i]) && segStart >= 0) {
-          rawSegments.push({ start: (segStart * hop) / SR, end: (i * hop) / SR })
+          const s = (segStart * hop) / SR
+          const e = (i * hop) / SR
+          if (e - s >= 0.3) rawSegments.push({ start: s, end: e })
           segStart = -1
         }
       }
@@ -218,10 +220,10 @@ export default function ContentProductionPage() {
         return
       }
 
-      // ── 4. Padding 200ms ต้น-ท้าย + merge segment ที่ห่างกัน < 400ms
+      // ── 4. Padding 200ms ต้น-ท้าย + merge segment ที่ห่างกัน < 500ms
       const PAD = 0.2
-      const MERGE = 0.4
-      const padded = rawSegments.map(s => ({ start: Math.max(0, s.start - PAD), end: s.end + PAD }))
+      const MERGE = 0.5
+      const padded = rawSegments.map(s => ({ start: Math.max(0, s.start - PAD), end: Math.min(decoded.duration, s.end + PAD) }))
       const merged = padded.reduce<typeof padded>((acc, s) => {
         const last = acc[acc.length - 1]
         if (last && s.start - last.end < MERGE) last.end = Math.max(last.end, s.end)
@@ -229,28 +231,31 @@ export default function ContentProductionPage() {
         return acc
       }, [])
       setDeadAirProgress(60)
-      setDeadAirProgress(62)
 
-      // ── 5. FFmpeg: ตัดแต่ละ segment ด้วย stream copy (เร็ว ไม่ re-encode)
-      const segFiles: string[] = []
-      for (let i = 0; i < merged.length; i++) {
-        const { start, end } = merged[i]
-        const sf = `seg_${i}.mp4`
-        await ffmpeg.exec(['-i', `input.${ext}`, '-ss', start.toFixed(3), '-to', end.toFixed(3), '-c', 'copy', '-avoid_negative_ts', 'make_zero', sf])
-        segFiles.push(sf)
-        setDeadAirProgress(62 + Math.round(((i + 1) / merged.length) * 30))
-      }
-      setDeadAirProgress(93)
+      // ── 5. FFmpeg: ตัดด้วย filter_complex+trim (ตำแหน่งแน่นอน ไม่มี keyframe rounding)
+      //    re-encode ด้วย ultrafast preset → ภาพลื่น ต่อกันไม่มีขาด
+      const fp: string[] = []
+      merged.forEach((seg, i) => {
+        fp.push(`[0:v]trim=start=${seg.start.toFixed(3)}:end=${seg.end.toFixed(3)},setpts=PTS-STARTPTS[v${i}]`)
+        fp.push(`[0:a]atrim=start=${seg.start.toFixed(3)}:end=${seg.end.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`)
+      })
+      fp.push(`${merged.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${merged.length}:v=1:a=1[outv][outa]`)
 
-      // ── 6. FFmpeg: concat segments
-      let outputFile = segFiles[0]
-      if (segFiles.length > 1) {
-        await ffmpeg.writeFile('concat.txt', new TextEncoder().encode(segFiles.map(f => `file '${f}'`).join('\n')))
-        await ffmpeg.exec(['-f', 'concat', '-safe', '0', '-i', 'concat.txt', '-c', 'copy', 'output_final.mp4'])
-        outputFile = 'output_final.mp4'
-      }
+      ffmpeg.on('progress', ({ progress }: { progress: number }) => {
+        setDeadAirProgress(60 + Math.round(progress * 37))
+      })
 
-      const data = await ffmpeg.readFile(outputFile)
+      await ffmpeg.exec([
+        '-i', `input.${ext}`,
+        '-filter_complex', fp.join(';'),
+        '-map', '[outv]', '-map', '[outa]',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28',
+        '-c:a', 'aac', '-b:a', '128k',
+        'output.mp4',
+      ])
+      setDeadAirProgress(98)
+
+      const data = await ffmpeg.readFile('output.mp4')
       const uint8 = data as unknown as Uint8Array
       if (!uint8?.length) {
         setDeadAirError('ไฟล์ output ว่างเปล่า กรุณาลองไฟล์อื่น')
@@ -936,7 +941,7 @@ export default function ContentProductionPage() {
               ) : deadAirStatus === 'processing' ? (
                 <div className="bg-[#F5F6F8] rounded-xl p-4">
                   <p className="text-sm font-semibold text-[#374151] mb-2">
-                    {deadAirProgress < 25 ? 'โหลด FFmpeg...' : deadAirProgress < 55 ? 'วิเคราะห์เสียงพูด...' : deadAirProgress < 93 ? 'กำลังตัดคลิป...' : 'รวมคลิป...'} {deadAirProgress}%
+                    {deadAirProgress < 25 ? 'โหลด FFmpeg...' : deadAirProgress < 55 ? 'วิเคราะห์เสียงพูด...' : deadAirProgress < 60 ? 'เตรียมตัด...' : 'ตัด+เข้ารหัสวิดีโอ...'} {deadAirProgress}%
                   </p>
                   <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
                     <div className="h-full bg-[#1E3A5F] rounded-full transition-all duration-300" style={{ width: `${deadAirProgress}%` }} />
