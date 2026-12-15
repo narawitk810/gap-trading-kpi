@@ -1,5 +1,6 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import type { FFmpeg } from '@ffmpeg/ffmpeg'
 
 type ClipStatus = 'raw' | 'assigned' | 'submitted' | 'reviewing' | 'recorded'
 type ModalState = 'detail' | 'action_form' | 'edit_raw' | 'submitting'
@@ -87,6 +88,14 @@ export default function ContentProductionPage() {
   const [editRawLoading, setEditRawLoading] = useState(false)
   const [showEditingApp, setShowEditingApp] = useState(false)
 
+  // Dead air cutter
+  const [deadAirFile, setDeadAirFile] = useState<File | null>(null)
+  const [deadAirStatus, setDeadAirStatus] = useState<'idle' | 'loading' | 'processing' | 'done' | 'error'>('idle')
+  const [deadAirProgress, setDeadAirProgress] = useState(0)
+  const [deadAirOutputUrl, setDeadAirOutputUrl] = useState<string | null>(null)
+  const [deadAirError, setDeadAirError] = useState('')
+  const ffmpegRef = useRef<FFmpeg | null>(null)
+
   // Action form state
   const [assignTo, setAssignTo] = useState('')
   const [platformLinks, setPlatformLinks] = useState<PlatformLinks>({ tiktok: '', facebook: '', youtube: '', instagram: '' })
@@ -112,6 +121,41 @@ export default function ContentProductionPage() {
         setCreativeStaff((data.staff || []).filter(s => s.department === 'Creative').map(s => s.name))
       )
   }, [fetchClips])
+
+  async function processDeadAir() {
+    if (!deadAirFile) return
+    setDeadAirStatus('loading')
+    setDeadAirProgress(0)
+    setDeadAirError('')
+    try {
+      const { FFmpeg } = await import('@ffmpeg/ffmpeg')
+      const { fetchFile } = await import('@ffmpeg/util')
+      const ffmpeg = new FFmpeg()
+      ffmpegRef.current = ffmpeg
+      ffmpeg.on('progress', ({ progress }: { progress: number }) => {
+        setDeadAirProgress(Math.min(99, Math.round(progress * 100)))
+      })
+      setDeadAirStatus('loading')
+      await ffmpeg.load()
+      setDeadAirStatus('processing')
+      const ext = (deadAirFile.name.split('.').pop() || 'mp4').toLowerCase()
+      await ffmpeg.writeFile(`input.${ext}`, await fetchFile(deadAirFile))
+      await ffmpeg.exec([
+        '-i', `input.${ext}`,
+        '-af', 'silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-40dB',
+        '-c:v', 'copy',
+        'output.mp4',
+      ])
+      const data = await ffmpeg.readFile('output.mp4')
+      const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'video/mp4' }))
+      setDeadAirOutputUrl(url)
+      setDeadAirProgress(100)
+      setDeadAirStatus('done')
+    } catch (err) {
+      setDeadAirError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่')
+      setDeadAirStatus('error')
+    }
+  }
 
   const filtered = clips.filter(c => c.status === selectedStatus)
   const counts = Object.fromEntries(STAGES.map(s => [s.key, clips.filter(c => c.status === s.key).length]))
@@ -733,6 +777,65 @@ export default function ContentProductionPage() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* ── Auto Dead Air Cutter ── */}
+            <div className="mt-5 pt-5 border-t border-[#E2E8F0]">
+              <p className="text-sm font-bold text-[#1E3A5F] mb-1">✂️ ตัดอัตโนมัติ</p>
+              <p className="text-xs text-gray-400 mb-3">อัปโหลดคลิปดิบ → ระบบตัด Dead Air ให้เลย (ทำงานใน browser ไม่ผ่าน server)</p>
+
+              {deadAirStatus === 'idle' || deadAirStatus === 'error' ? (
+                <>
+                  <label className="flex items-center gap-2 cursor-pointer border-2 border-dashed border-[#E2E8F0] rounded-xl px-4 py-3 hover:border-[#1E3A5F]/40 transition-colors mb-3">
+                    <span className="text-lg">🎥</span>
+                    <span className="text-xs text-gray-500 flex-1">{deadAirFile ? deadAirFile.name : 'เลือกไฟล์วิดีโอ (.mp4, .mov, .webm)'}</span>
+                    <input type="file" accept="video/*" className="hidden" onChange={(e) => { setDeadAirFile(e.target.files?.[0] || null); setDeadAirStatus('idle'); setDeadAirOutputUrl(null) }} />
+                  </label>
+                  {deadAirStatus === 'error' && <p className="text-xs text-[#DC2626] mb-2">{deadAirError}</p>}
+                  <button
+                    onClick={processDeadAir}
+                    disabled={!deadAirFile}
+                    className="w-full py-2.5 rounded-xl bg-[#1E3A5F] text-white text-sm font-semibold disabled:opacity-40"
+                  >
+                    ▶ ตัด Dead Air
+                  </button>
+                  <p className="text-xs text-gray-400 mt-2 text-center">ครั้งแรกโหลด ~31MB (cached หลังจากนั้น) · มือถืออาจช้ากว่า PC</p>
+                </>
+              ) : deadAirStatus === 'loading' ? (
+                <div className="bg-[#F5F6F8] rounded-xl p-4 text-center">
+                  <div className="text-2xl mb-2">⏳</div>
+                  <p className="text-sm font-semibold text-[#374151]">กำลังโหลด FFmpeg...</p>
+                  <p className="text-xs text-gray-400 mt-1">รอสักครู่ (~31MB)</p>
+                </div>
+              ) : deadAirStatus === 'processing' ? (
+                <div className="bg-[#F5F6F8] rounded-xl p-4">
+                  <p className="text-sm font-semibold text-[#374151] mb-2">กำลังตัด Dead Air... {deadAirProgress}%</p>
+                  <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
+                    <div className="h-full bg-[#1E3A5F] rounded-full transition-all duration-300" style={{ width: `${deadAirProgress}%` }} />
+                  </div>
+                  <p className="text-xs text-gray-400 mt-2">ห้ามปิดหน้านี้ระหว่างประมวลผล</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
+                    <p className="text-green-700 font-bold text-sm">✅ ตัดเสร็จแล้ว!</p>
+                    <p className="text-xs text-green-600 mt-0.5">Dead Air ถูกลบออกทั้งหมด</p>
+                  </div>
+                  <a
+                    href={deadAirOutputUrl!}
+                    download={`cut_${deadAirFile?.name || 'output.mp4'}`}
+                    className="w-full py-2.5 rounded-xl bg-[#16A34A] text-white text-sm font-semibold flex items-center justify-center gap-2"
+                  >
+                    ⬇ ดาวน์โหลดคลิป
+                  </a>
+                  <button
+                    onClick={() => { setDeadAirFile(null); setDeadAirStatus('idle'); setDeadAirOutputUrl(null) }}
+                    className="w-full py-2 text-xs text-gray-400 underline"
+                  >
+                    ตัดคลิปใหม่
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
