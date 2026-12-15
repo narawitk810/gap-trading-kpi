@@ -401,6 +401,7 @@ export default function Home() {
   const [stockPurchasingPickerOpen, setStockPurchasingPickerOpen] = useState(true)
   const [loadingStockPurchasing, setLoadingStockPurchasing] = useState(false)
   const [stockInquiryOpen, setStockInquiryOpen] = useState(false)
+  const [stockInquiryNickname, setStockInquiryNickname] = useState('')
   const [stockInquiryProduct, setStockInquiryProduct] = useState('')
   const [stockInquiryNote, setStockInquiryNote] = useState('')
   const [stockInquiryImage, setStockInquiryImage] = useState('')
@@ -908,7 +909,7 @@ export default function Home() {
         {formData.department === 'สต๊อค&จัดซื้อ' && (
           <div className="space-y-2">
             <button
-              onClick={() => { setStockInquiryOpen(true); setStockInquiryStatus('idle'); setStockInquiryProduct(''); setStockInquiryNote(''); setStockInquiryImage(''); setStockInquiryError('') }}
+              onClick={() => { setStockInquiryOpen(true); setStockInquiryStatus('idle'); setStockInquiryNickname(formData.nickname || ''); setStockInquiryProduct(''); setStockInquiryNote(''); setStockInquiryImage(''); setStockInquiryError('') }}
               className="flex items-center gap-3 w-full bg-[#1E3A5F]/5 border border-[#1E3A5F]/30 rounded-2xl p-4 hover:bg-[#1E3A5F]/10 transition-colors"
             >
               <div className="w-10 h-10 bg-[#1E3A5F] rounded-xl flex items-center justify-center shrink-0 text-white text-lg">
@@ -3513,7 +3514,7 @@ export default function Home() {
               <div className="px-5 py-5 space-y-4">
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-1 text-sm text-amber-800">
                   <p className="font-bold mb-2">ยืนยันข้อมูลก่อนส่ง</p>
-                  <p>ผู้สอบถาม: <span className="font-semibold">{formData.nickname}</span></p>
+                  <p>ผู้สอบถาม: <span className="font-semibold">{stockInquiryNickname || '-'}</span></p>
                   <p>สินค้า: <span className="font-semibold">{stockInquiryProduct}</span></p>
                   {stockInquiryNote && <p>หมายเหตุ: {stockInquiryNote}</p>}
                   {stockInquiryImage && (
@@ -3531,7 +3532,7 @@ export default function Home() {
                         const res = await fetch('/api/stock-inquiry', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ inquirer_nickname: formData.nickname, product_name: stockInquiryProduct, note: stockInquiryNote, image_data: stockInquiryImage || undefined }),
+                          body: JSON.stringify({ inquirer_nickname: stockInquiryNickname || 'ไม่ระบุ', product_name: stockInquiryProduct, note: stockInquiryNote, image_data: stockInquiryImage || undefined }),
                         })
                         const data = await res.json()
                         if (!res.ok || !data.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด')
@@ -3549,6 +3550,16 @@ export default function Home() {
               </div>
             ) : (
               <div className="px-5 py-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1.5">ชื่อผู้สอบถาม <span className="text-gray-400 font-normal">(ไม่บังคับ)</span></label>
+                  <input
+                    type="text"
+                    value={stockInquiryNickname}
+                    onChange={(e) => setStockInquiryNickname(e.target.value)}
+                    placeholder="เช่น น้องต้น"
+                    className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#374151] mb-1.5">ชื่อสินค้าที่ต้องการตรวจนับ <span className="text-red-500">*</span></label>
                   <input
@@ -3606,11 +3617,8 @@ export default function Home() {
                     className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
                   />
                 </div>
-                {!formData.nickname && (
-                  <p className="text-xs text-amber-600">กรุณากรอกชื่อใน KPI form ก่อนส่งคำถาม</p>
-                )}
                 <button
-                  disabled={!stockInquiryProduct.trim() || !formData.nickname}
+                  disabled={!stockInquiryProduct.trim()}
                   onClick={() => setStockInquiryStatus('confirm')}
                   className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-semibold text-sm disabled:opacity-40"
                 >
