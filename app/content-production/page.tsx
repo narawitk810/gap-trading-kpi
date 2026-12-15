@@ -141,28 +141,29 @@ export default function ContentProductionPage() {
       await ffmpeg.writeFile(`input.${ext}`, await fetchFile(deadAirFile))
       setDeadAirProgress(15)
 
-      // ── 2. Decode audio (Web Audio API) → วิเคราะห์ด้วย adaptive energy VAD
-      const arrayBuffer = await deadAirFile.arrayBuffer()
+      // ── 2. FFmpeg extract audio → WAV (รองรับทุก container รวมถึง .mov จาก iPhone)
+      await ffmpeg.exec([
+        '-i', `input.${ext}`,
+        '-vn', '-ac', '1', '-ar', '16000',
+        '-f', 'wav', 'audio.wav',
+      ])
+      const wavData = await ffmpeg.readFile('audio.wav')
+      const wavBuffer = (wavData as unknown as Uint8Array).buffer.slice(0) as ArrayBuffer
+
       const audioCtx = new AudioContext()
       let decoded: AudioBuffer
       try {
-        decoded = await audioCtx.decodeAudioData(arrayBuffer)
+        decoded = await audioCtx.decodeAudioData(wavBuffer)
       } catch {
-        throw new Error('อ่านเสียงจากไฟล์ไม่ได้ — รองรับ mp4/mov/webm/m4a')
+        throw new Error('อ่านเสียงจากไฟล์ไม่ได้ — ตรวจสอบว่าไฟล์มีแทร็กเสียง')
       } finally {
         await audioCtx.close()
       }
       setDeadAirProgress(20)
 
-      // Resample เป็น 16kHz mono (เพียงพอสำหรับ speech detection)
+      // FFmpeg extract แล้วเป็น 16kHz mono — ใช้ channelData ตรงๆ ไม่ต้อง resample
       const SR = 16000
-      const offCtx = new OfflineAudioContext(1, Math.ceil(decoded.duration * SR), SR)
-      const src = offCtx.createBufferSource()
-      src.buffer = decoded
-      src.connect(offCtx.destination)
-      src.start(0)
-      const resampled = await offCtx.startRendering()
-      const channelData = resampled.getChannelData(0)
+      const channelData = decoded.getChannelData(0)
       setDeadAirProgress(25)
 
       // ── 3. Adaptive Energy VAD (pure JS — ไม่ต้องโหลด WASM เพิ่ม)
