@@ -158,10 +158,19 @@ export default function ContentProductionPage() {
       setDeadAirOutputUrl(url)
       setDeadAirProgress(100)
       setDeadAirStatus('done')
-      // auto-trigger download (ทำงานดีกว่าบน mobile)
+      // ลอง Web Share API ก่อน (iOS รองรับ — เปิด share sheet ให้บันทึกวิดีโอ)
+      const fileName = `cut_${deadAirFile.name}`
+      try {
+        const shareFile = new File([blob], fileName, { type: 'video/mp4' })
+        if (navigator.share && navigator.canShare?.({ files: [shareFile] })) {
+          await navigator.share({ files: [shareFile], title: fileName })
+          return
+        }
+      } catch { /* ผู้ใช้ยกเลิก share หรือ browser ไม่รองรับ — fallback ด้านล่าง */ }
+      // fallback: programmatic click (ทำงานบน Android / Desktop)
       const a = document.createElement('a')
       a.href = url
-      a.download = `cut_${deadAirFile.name}`
+      a.download = fileName
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
@@ -833,15 +842,30 @@ export default function ContentProductionPage() {
                 <div className="space-y-3">
                   <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
                     <p className="text-green-700 font-bold text-sm">✅ ตัดเสร็จแล้ว!</p>
-                    <p className="text-xs text-green-600 mt-0.5">Dead Air ถูกลบออกทั้งหมด — กำลังดาวน์โหลดอัตโนมัติ...</p>
+                    <p className="text-xs text-green-600 mt-0.5">Dead Air ถูกลบออกทั้งหมด</p>
                   </div>
-                  <a
-                    href={deadAirOutputUrl!}
-                    download={`cut_${deadAirFile?.name || 'output.mp4'}`}
+                  <button
+                    onClick={async () => {
+                      if (!deadAirOutputUrl) return
+                      const fileName = `cut_${deadAirFile?.name || 'output.mp4'}`
+                      try {
+                        const res = await fetch(deadAirOutputUrl)
+                        const blob = await res.blob()
+                        const shareFile = new File([blob], fileName, { type: 'video/mp4' })
+                        if (navigator.share && navigator.canShare?.({ files: [shareFile] })) {
+                          await navigator.share({ files: [shareFile], title: fileName })
+                          return
+                        }
+                      } catch { /* fallback */ }
+                      const a = document.createElement('a')
+                      a.href = deadAirOutputUrl
+                      a.download = fileName
+                      a.click()
+                    }}
                     className="w-full py-2.5 rounded-xl bg-[#16A34A] text-white text-sm font-semibold flex items-center justify-center gap-2"
                   >
-                    ⬇ กดที่นี่ถ้าไม่โหลดอัตโนมัติ
-                  </a>
+                    ⬇ บันทึก / แชร์คลิป
+                  </button>
                   <button
                     onClick={() => { setDeadAirFile(null); setDeadAirStatus('idle'); setDeadAirOutputUrl(null) }}
                     className="w-full py-2 text-xs text-gray-400 underline"
