@@ -403,6 +403,7 @@ export default function Home() {
   const [stockInquiryOpen, setStockInquiryOpen] = useState(false)
   const [stockInquiryProduct, setStockInquiryProduct] = useState('')
   const [stockInquiryNote, setStockInquiryNote] = useState('')
+  const [stockInquiryImage, setStockInquiryImage] = useState('')
   const [stockInquiryStatus, setStockInquiryStatus] = useState<'idle' | 'confirm' | 'submitting' | 'done'>('idle')
   const [stockInquiryError, setStockInquiryError] = useState('')
   const [packStaff, setPackStaff] = useState<LiveStaffMember[]>([])
@@ -907,7 +908,7 @@ export default function Home() {
         {formData.department === 'สต๊อค&จัดซื้อ' && (
           <div className="space-y-2">
             <button
-              onClick={() => { setStockInquiryOpen(true); setStockInquiryStatus('idle'); setStockInquiryProduct(''); setStockInquiryNote(''); setStockInquiryError('') }}
+              onClick={() => { setStockInquiryOpen(true); setStockInquiryStatus('idle'); setStockInquiryProduct(''); setStockInquiryNote(''); setStockInquiryImage(''); setStockInquiryError('') }}
               className="flex items-center gap-3 w-full bg-[#1E3A5F]/5 border border-[#1E3A5F]/30 rounded-2xl p-4 hover:bg-[#1E3A5F]/10 transition-colors"
             >
               <div className="w-10 h-10 bg-[#1E3A5F] rounded-xl flex items-center justify-center shrink-0 text-white text-lg">
@@ -3515,6 +3516,9 @@ export default function Home() {
                   <p>ผู้สอบถาม: <span className="font-semibold">{formData.nickname}</span></p>
                   <p>สินค้า: <span className="font-semibold">{stockInquiryProduct}</span></p>
                   {stockInquiryNote && <p>หมายเหตุ: {stockInquiryNote}</p>}
+                  {stockInquiryImage && (
+                    <img src={stockInquiryImage} alt="preview" className="w-full h-32 object-contain rounded-xl border border-amber-200 mt-2" />
+                  )}
                 </div>
                 {stockInquiryError && <p className="text-xs text-red-500">{stockInquiryError}</p>}
                 <div className="flex gap-2">
@@ -3527,7 +3531,7 @@ export default function Home() {
                         const res = await fetch('/api/stock-inquiry', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ inquirer_nickname: formData.nickname, product_name: stockInquiryProduct, note: stockInquiryNote }),
+                          body: JSON.stringify({ inquirer_nickname: formData.nickname, product_name: stockInquiryProduct, note: stockInquiryNote, image_data: stockInquiryImage || undefined }),
                         })
                         const data = await res.json()
                         if (!res.ok || !data.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด')
@@ -3554,6 +3558,43 @@ export default function Home() {
                     placeholder="เช่น บัตรโฟกัสพลังงาน / โปสเตอร์ไม้"
                     className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#374151] mb-1.5">รูปสินค้า <span className="text-gray-400 font-normal">(ไม่บังคับ)</span></label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const reader = new FileReader()
+                      reader.onload = (ev) => {
+                        const dataUrl = ev.target?.result as string
+                        const img = new Image()
+                        img.onload = () => {
+                          const MAX = 800
+                          let { width, height } = img
+                          if (width > MAX || height > MAX) {
+                            if (width > height) { height = Math.round((height * MAX) / width); width = MAX }
+                            else { width = Math.round((width * MAX) / height); height = MAX }
+                          }
+                          const canvas = document.createElement('canvas')
+                          canvas.width = width; canvas.height = height
+                          canvas.getContext('2d')!.drawImage(img, 0, 0, width, height)
+                          setStockInquiryImage(canvas.toDataURL('image/jpeg', 0.7))
+                        }
+                        img.src = dataUrl
+                      }
+                      reader.readAsDataURL(file)
+                    }}
+                    className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1E3A5F]/10 file:text-[#1E3A5F]"
+                  />
+                  {stockInquiryImage && (
+                    <div className="relative mt-2">
+                      <img src={stockInquiryImage} alt="preview" className="w-full h-32 object-contain rounded-xl border border-[#E2E8F0]" />
+                      <button onClick={() => setStockInquiryImage('')} className="absolute top-1 right-1 bg-black/50 text-white rounded-full w-5 h-5 text-xs leading-none flex items-center justify-center">✕</button>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#374151] mb-1.5">หมายเหตุ <span className="text-gray-400 font-normal">(ไม่บังคับ)</span></label>

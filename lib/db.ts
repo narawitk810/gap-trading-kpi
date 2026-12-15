@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import path from 'path'
 import fs from 'fs'
 
-const SCHEMA_VERSION = 60
+const SCHEMA_VERSION = 61
 const g = globalThis as unknown as { db: Client | undefined; dbVersion: number }
 
 function createDb(): Client {
@@ -977,6 +977,9 @@ export async function ensureSchema(): Promise<void> {
       created_at      TEXT NOT NULL
     )
   `)
+
+  // v61 — image_data column for stock inquiries
+  try { await db.execute(`ALTER TABLE stock_inquiries ADD COLUMN image_data TEXT NOT NULL DEFAULT ''`) } catch { /* exists */ }
 
   await db.execute(`INSERT OR REPLACE INTO _meta (key, value) VALUES ('schema_version', '${SCHEMA_VERSION}')`)
   g.dbVersion = SCHEMA_VERSION

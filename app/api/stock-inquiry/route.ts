@@ -17,6 +17,17 @@ export async function GET(request: NextRequest) {
   })
   if (!inquiryRow.rows[0]) return new Response(null, { status: 404 })
 
+  // serve image bytes when ?img=1
+  if (searchParams.get('img') === '1') {
+    const dataUri = inquiryRow.rows[0].image_data as string | undefined
+    if (!dataUri) return new Response(null, { status: 404 })
+    const [header, base64] = dataUri.split(',')
+    const contentType = header.replace('data:', '').replace(';base64', '')
+    return new Response(Buffer.from(base64, 'base64'), {
+      headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=86400' },
+    })
+  }
+
   const responsesRow = await db.execute({
     sql: 'SELECT * FROM stock_inquiry_responses WHERE inquiry_id=? ORDER BY created_at ASC',
     args: [id],
@@ -26,12 +37,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let body: { inquirer_nickname?: string; product_name?: string; note?: string }
+  let body: { inquirer_nickname?: string; product_name?: string; note?: string; image_data?: string }
   try { body = await request.json() } catch {
     return NextResponse.json({ error: 'ข้อมูลไม่ถูกต้อง' }, { status: 400 })
   }
 
-  const { inquirer_nickname, product_name, note } = body
+  const { inquirer_nickname, product_name, note, image_data } = body
   if (!inquirer_nickname?.trim()) return NextResponse.json({ error: 'กรุณาระบุชื่อผู้สอบถาม' }, { status: 400 })
   if (!product_name?.trim()) return NextResponse.json({ error: 'กรุณาระบุชื่อสินค้า' }, { status: 400 })
 
@@ -45,19 +56,25 @@ export async function POST(request: NextRequest) {
   const now = new Date().toISOString()
 
   await db.execute({
-    sql: 'INSERT INTO stock_inquiries (id, inquirer_nickname, product_name, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    args: [id, inquirer_nickname.trim(), product_name.trim(), note?.trim() || '', 'pending', now],
+    sql: 'INSERT INTO stock_inquiries (id, inquirer_nickname, product_name, note, status, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    args: [id, inquirer_nickname.trim(), product_name.trim(), note?.trim() || '', 'pending', image_data || '', now],
   })
 
   const noteText = note?.trim() ? note.trim() : '-'
   const responseUrl = `${BASE_URL}/stock-response/${id}`
-
   const lineText = `🔍 สอบถาม Stock เร่งด่วน\n📦 สินค้า: ${product_name.trim()}\n👤 ผู้สอบถาม: ${inquirer_nickname.trim()}\n📝 หมายเหตุ: ${noteText}\n\n📲 กรอกจำนวนได้ที่:\n${responseUrl}`
+
+  const messages: object[] = []
+  if (image_data?.startsWith('data:')) {
+    const imgUrl = `${BASE_URL}/api/stock-inquiry?id=${id}&img=1`
+    messages.push({ type: 'image', originalContentUrl: imgUrl, previewImageUrl: imgUrl })
+  }
+  messages.push({ type: 'text', text: lineText })
 
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ to: groupId, messages: [{ type: 'text', text: lineText }] }),
+    body: JSON.stringify({ to: groupId, messages }),
   })
   if (!res.ok) {
     const lineErr = await res.text()
