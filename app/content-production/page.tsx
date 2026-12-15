@@ -147,10 +147,24 @@ export default function ContentProductionPage() {
         'output.mp4',
       ])
       const data = await ffmpeg.readFile('output.mp4')
-      const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'video/mp4' }))
+      const uint8 = data as unknown as Uint8Array
+      if (!uint8 || uint8.length === 0) {
+        setDeadAirError('ไฟล์ที่ได้ว่างเปล่า กรุณาลองไฟล์อื่นหรือตรวจสอบว่าวิดีโอมีเสียง')
+        setDeadAirStatus('error')
+        return
+      }
+      const blob = new Blob([uint8.buffer.slice(0) as ArrayBuffer], { type: 'video/mp4' })
+      const url = URL.createObjectURL(blob)
       setDeadAirOutputUrl(url)
       setDeadAirProgress(100)
       setDeadAirStatus('done')
+      // auto-trigger download (ทำงานดีกว่าบน mobile)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `cut_${deadAirFile.name}`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
     } catch (err) {
       setDeadAirError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่')
       setDeadAirStatus('error')
@@ -819,14 +833,14 @@ export default function ContentProductionPage() {
                 <div className="space-y-3">
                   <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
                     <p className="text-green-700 font-bold text-sm">✅ ตัดเสร็จแล้ว!</p>
-                    <p className="text-xs text-green-600 mt-0.5">Dead Air ถูกลบออกทั้งหมด</p>
+                    <p className="text-xs text-green-600 mt-0.5">Dead Air ถูกลบออกทั้งหมด — กำลังดาวน์โหลดอัตโนมัติ...</p>
                   </div>
                   <a
                     href={deadAirOutputUrl!}
                     download={`cut_${deadAirFile?.name || 'output.mp4'}`}
                     className="w-full py-2.5 rounded-xl bg-[#16A34A] text-white text-sm font-semibold flex items-center justify-center gap-2"
                   >
-                    ⬇ ดาวน์โหลดคลิป
+                    ⬇ กดที่นี่ถ้าไม่โหลดอัตโนมัติ
                   </a>
                   <button
                     onClick={() => { setDeadAirFile(null); setDeadAirStatus('idle'); setDeadAirOutputUrl(null) }}
