@@ -128,67 +128,91 @@ export default function ContentProductionPage() {
     setDeadAirProgress(0)
     setDeadAirError('')
     try {
+      // ── 1. Load FFmpeg
       const { FFmpeg } = await import('@ffmpeg/ffmpeg')
       const { fetchFile } = await import('@ffmpeg/util')
       const ffmpeg = new FFmpeg()
       ffmpegRef.current = ffmpeg
-
-      // collect silence intervals from log
-      const silenceList: { start: number; end: number }[] = []
-      let totalDuration = 0
-      ffmpeg.on('log', ({ message }: { message: string }) => {
-        const dur = message.match(/Duration:\s*(\d+):(\d+):([\d.]+)/)
-        if (dur) totalDuration = +dur[1] * 3600 + +dur[2] * 60 + +dur[3]
-        const ss = message.match(/silence_start:\s*([\d.]+)/)
-        if (ss) silenceList.push({ start: +ss[1], end: -1 })
-        const se = message.match(/silence_end:\s*([\d.]+)/)
-        if (se && silenceList.length && silenceList[silenceList.length - 1].end === -1)
-          silenceList[silenceList.length - 1].end = +se[1]
-      })
-
       await ffmpeg.load()
-      setDeadAirStatus('processing')
       setDeadAirProgress(10)
+      setDeadAirStatus('processing')
 
       const ext = (deadAirFile.name.split('.').pop() || 'mp4').toLowerCase()
       await ffmpeg.writeFile(`input.${ext}`, await fetchFile(deadAirFile))
+      setDeadAirProgress(15)
 
-      // Pass 1: วิเคราะห์หาช่วงเงียบ (-30dB จับ ambient noise ของกล้องมือถือได้)
-      await ffmpeg.exec(['-i', `input.${ext}`, '-af', 'silencedetect=noise=-30dB:duration=0.5', '-f', 'null', '-'])
-      setDeadAirProgress(35)
+      // ── 2. Decode audio สำหรับ VAD (Web Audio API → Float32Array@16kHz)
+      const arrayBuffer = await deadAirFile.arrayBuffer()
+      const audioCtx = new AudioContext()
+      let decoded: AudioBuffer
+      try {
+        decoded = await audioCtx.decodeAudioData(arrayBuffer)
+      } catch {
+        throw new Error('อ่านเสียงจากไฟล์ไม่ได้ — รองรับ mp4/mov/webm/m4a')
+      } finally {
+        await audioCtx.close()
+      }
+      setDeadAirProgress(20)
 
-      // ปิด silence ที่ยังไม่มี end (กรณีเงียบจนจบคลิป)
-      if (silenceList.length && silenceList[silenceList.length - 1].end === -1)
-        silenceList[silenceList.length - 1].end = totalDuration || 999
+      const SR = 16000
+      const offCtx = new OfflineAudioContext(1, Math.ceil(decoded.duration * SR), SR)
+      const src = offCtx.createBufferSource()
+      src.buffer = decoded
+      src.connect(offCtx.destination)
+      src.start(0)
+      const resampled = await offCtx.startRendering()
+      const channelData = resampled.getChannelData(0)
+      setDeadAirProgress(25)
 
-      if (silenceList.length === 0) {
-        setDeadAirError('ไม่พบช่วงเงียบ (threshold -30dB, นาน > 0.5 วิ) — คลิปนี้อาจไม่มี Dead Air หรือ background noise ดังมาก')
+      // ── 3. โหลด Silero VAD (neural network — จับเสียงคนพูดได้แม่นยำ)
+      const { NonRealTimeVAD } = await import('@ricky0123/vad-web')
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const vad = await NonRealTimeVAD.new({
+        ortConfig: (ort: any) => {
+          ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/'
+          ort.env.wasm.numThreads = 1
+        },
+      } as Parameters<typeof NonRealTimeVAD.new>[0])
+      setDeadAirProgress(32)
+
+      // ── 4. Detect speech segments
+      const rawSegments: { start: number; end: number }[] = []
+      for await (const { start, end } of vad.run(channelData, SR)) {
+        rawSegments.push({ start: start / SR, end: end / SR })
+        setDeadAirProgress(32 + Math.min(26, rawSegments.length * 2))
+      }
+      setDeadAirProgress(60)
+
+      if (rawSegments.length === 0) {
+        setDeadAirError('ไม่พบเสียงคนพูดในคลิปนี้ — ตรวจสอบว่าไฟล์มีเสียงพูดชัดเจน')
         setDeadAirStatus('error')
         return
       }
 
-      // สร้าง keep-segments (ส่วนที่ไม่เงียบ)
-      const keeps: { start: number; end: number }[] = []
-      let cur = 0
-      for (const s of silenceList.sort((a, b) => a.start - b.start)) {
-        if (s.start - cur > 0.1) keeps.push({ start: cur, end: s.start })
-        cur = Math.max(cur, s.end)
-      }
-      if (!totalDuration || cur < totalDuration - 0.1) keeps.push({ start: cur, end: totalDuration || 99999 })
+      // ── 5. Padding 200ms ต้น-ท้าย + merge segment ที่ห่างกัน < 400ms
+      const PAD = 0.2
+      const MERGE = 0.4
+      const padded = rawSegments.map(s => ({ start: Math.max(0, s.start - PAD), end: s.end + PAD }))
+      const merged = padded.reduce<typeof padded>((acc, s) => {
+        const last = acc[acc.length - 1]
+        if (last && s.start - last.end < MERGE) last.end = Math.max(last.end, s.end)
+        else acc.push({ ...s })
+        return acc
+      }, [])
+      setDeadAirProgress(62)
 
-      // Pass 2: ตัดแต่ละ segment ด้วย stream copy (เร็ว ไม่ re-encode)
+      // ── 6. FFmpeg: ตัดแต่ละ segment ด้วย stream copy (เร็ว ไม่ re-encode)
       const segFiles: string[] = []
-      for (let i = 0; i < keeps.length; i++) {
-        const { start, end } = keeps[i]
+      for (let i = 0; i < merged.length; i++) {
+        const { start, end } = merged[i]
         const sf = `seg_${i}.mp4`
         await ffmpeg.exec(['-i', `input.${ext}`, '-ss', start.toFixed(3), '-to', end.toFixed(3), '-c', 'copy', '-avoid_negative_ts', 'make_zero', sf])
         segFiles.push(sf)
-        setDeadAirProgress(35 + Math.round(((i + 1) / keeps.length) * 55))
+        setDeadAirProgress(62 + Math.round(((i + 1) / merged.length) * 30))
       }
+      setDeadAirProgress(93)
 
-      setDeadAirProgress(92)
-
-      // Pass 3: ต่อ segments เข้าด้วยกัน
+      // ── 7. FFmpeg: concat segments
       let outputFile = segFiles[0]
       if (segFiles.length > 1) {
         await ffmpeg.writeFile('concat.txt', new TextEncoder().encode(segFiles.map(f => `file '${f}'`).join('\n')))
@@ -871,7 +895,7 @@ export default function ContentProductionPage() {
                   >
                     ▶ ตัด Dead Air
                   </button>
-                  <p className="text-xs text-gray-400 mt-2 text-center">ครั้งแรกโหลด ~31MB (cached หลังจากนั้น) · มือถืออาจช้ากว่า PC</p>
+                  <p className="text-xs text-gray-400 mt-2 text-center">ใช้ AI จับเฉพาะช่วงพูด · ครั้งแรกโหลด ~40MB (cached) · มือถืออาจช้ากว่า PC</p>
                 </>
               ) : deadAirStatus === 'loading' ? (
                 <div className="bg-[#F5F6F8] rounded-xl p-4 text-center">
@@ -882,7 +906,7 @@ export default function ContentProductionPage() {
               ) : deadAirStatus === 'processing' ? (
                 <div className="bg-[#F5F6F8] rounded-xl p-4">
                   <p className="text-sm font-semibold text-[#374151] mb-2">
-                    {deadAirProgress < 35 ? 'วิเคราะห์ช่วงเงียบ...' : deadAirProgress < 92 ? 'กำลังตัด Dead Air...' : 'รวมคลิป...'} {deadAirProgress}%
+                    {deadAirProgress < 25 ? 'โหลด VAD model...' : deadAirProgress < 60 ? 'AI วิเคราะห์เสียงพูด...' : deadAirProgress < 93 ? 'กำลังตัดคลิป...' : 'รวมคลิป...'} {deadAirProgress}%
                   </p>
                   <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
                     <div className="h-full bg-[#1E3A5F] rounded-full transition-all duration-300" style={{ width: `${deadAirProgress}%` }} />
