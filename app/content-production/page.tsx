@@ -132,24 +132,74 @@ export default function ContentProductionPage() {
       const { fetchFile } = await import('@ffmpeg/util')
       const ffmpeg = new FFmpeg()
       ffmpegRef.current = ffmpeg
-      ffmpeg.on('progress', ({ progress }: { progress: number }) => {
-        setDeadAirProgress(Math.min(99, Math.round(progress * 100)))
+
+      // collect silence intervals from log
+      const silenceList: { start: number; end: number }[] = []
+      let totalDuration = 0
+      ffmpeg.on('log', ({ message }: { message: string }) => {
+        const dur = message.match(/Duration:\s*(\d+):(\d+):([\d.]+)/)
+        if (dur) totalDuration = +dur[1] * 3600 + +dur[2] * 60 + +dur[3]
+        const ss = message.match(/silence_start:\s*([\d.]+)/)
+        if (ss) silenceList.push({ start: +ss[1], end: -1 })
+        const se = message.match(/silence_end:\s*([\d.]+)/)
+        if (se && silenceList.length && silenceList[silenceList.length - 1].end === -1)
+          silenceList[silenceList.length - 1].end = +se[1]
       })
-      setDeadAirStatus('loading')
+
       await ffmpeg.load()
       setDeadAirStatus('processing')
+      setDeadAirProgress(10)
+
       const ext = (deadAirFile.name.split('.').pop() || 'mp4').toLowerCase()
       await ffmpeg.writeFile(`input.${ext}`, await fetchFile(deadAirFile))
-      await ffmpeg.exec([
-        '-i', `input.${ext}`,
-        '-af', 'silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-40dB',
-        '-c:v', 'copy',
-        'output.mp4',
-      ])
-      const data = await ffmpeg.readFile('output.mp4')
+
+      // Pass 1: วิเคราะห์หาช่วงเงียบ (-30dB จับ ambient noise ของกล้องมือถือได้)
+      await ffmpeg.exec(['-i', `input.${ext}`, '-af', 'silencedetect=noise=-30dB:duration=0.5', '-f', 'null', '-'])
+      setDeadAirProgress(35)
+
+      // ปิด silence ที่ยังไม่มี end (กรณีเงียบจนจบคลิป)
+      if (silenceList.length && silenceList[silenceList.length - 1].end === -1)
+        silenceList[silenceList.length - 1].end = totalDuration || 999
+
+      if (silenceList.length === 0) {
+        setDeadAirError('ไม่พบช่วงเงียบ (threshold -30dB, นาน > 0.5 วิ) — คลิปนี้อาจไม่มี Dead Air หรือ background noise ดังมาก')
+        setDeadAirStatus('error')
+        return
+      }
+
+      // สร้าง keep-segments (ส่วนที่ไม่เงียบ)
+      const keeps: { start: number; end: number }[] = []
+      let cur = 0
+      for (const s of silenceList.sort((a, b) => a.start - b.start)) {
+        if (s.start - cur > 0.1) keeps.push({ start: cur, end: s.start })
+        cur = Math.max(cur, s.end)
+      }
+      if (!totalDuration || cur < totalDuration - 0.1) keeps.push({ start: cur, end: totalDuration || 99999 })
+
+      // Pass 2: ตัดแต่ละ segment ด้วย stream copy (เร็ว ไม่ re-encode)
+      const segFiles: string[] = []
+      for (let i = 0; i < keeps.length; i++) {
+        const { start, end } = keeps[i]
+        const sf = `seg_${i}.mp4`
+        await ffmpeg.exec(['-i', `input.${ext}`, '-ss', start.toFixed(3), '-to', end.toFixed(3), '-c', 'copy', '-avoid_negative_ts', 'make_zero', sf])
+        segFiles.push(sf)
+        setDeadAirProgress(35 + Math.round(((i + 1) / keeps.length) * 55))
+      }
+
+      setDeadAirProgress(92)
+
+      // Pass 3: ต่อ segments เข้าด้วยกัน
+      let outputFile = segFiles[0]
+      if (segFiles.length > 1) {
+        await ffmpeg.writeFile('concat.txt', new TextEncoder().encode(segFiles.map(f => `file '${f}'`).join('\n')))
+        await ffmpeg.exec(['-f', 'concat', '-safe', '0', '-i', 'concat.txt', '-c', 'copy', 'output_final.mp4'])
+        outputFile = 'output_final.mp4'
+      }
+
+      const data = await ffmpeg.readFile(outputFile)
       const uint8 = data as unknown as Uint8Array
-      if (!uint8 || uint8.length === 0) {
-        setDeadAirError('ไฟล์ที่ได้ว่างเปล่า กรุณาลองไฟล์อื่นหรือตรวจสอบว่าวิดีโอมีเสียง')
+      if (!uint8?.length) {
+        setDeadAirError('ไฟล์ output ว่างเปล่า กรุณาลองไฟล์อื่น')
         setDeadAirStatus('error')
         return
       }
@@ -158,7 +208,7 @@ export default function ContentProductionPage() {
       setDeadAirOutputUrl(url)
       setDeadAirProgress(100)
       setDeadAirStatus('done')
-      // ลอง Web Share API ก่อน (iOS รองรับ — เปิด share sheet ให้บันทึกวิดีโอ)
+
       const fileName = `cut_${deadAirFile.name}`
       try {
         const shareFile = new File([blob], fileName, { type: 'video/mp4' })
@@ -166,8 +216,7 @@ export default function ContentProductionPage() {
           await navigator.share({ files: [shareFile], title: fileName })
           return
         }
-      } catch { /* ผู้ใช้ยกเลิก share หรือ browser ไม่รองรับ — fallback ด้านล่าง */ }
-      // fallback: programmatic click (ทำงานบน Android / Desktop)
+      } catch { /* fallback */ }
       const a = document.createElement('a')
       a.href = url
       a.download = fileName
@@ -832,7 +881,9 @@ export default function ContentProductionPage() {
                 </div>
               ) : deadAirStatus === 'processing' ? (
                 <div className="bg-[#F5F6F8] rounded-xl p-4">
-                  <p className="text-sm font-semibold text-[#374151] mb-2">กำลังตัด Dead Air... {deadAirProgress}%</p>
+                  <p className="text-sm font-semibold text-[#374151] mb-2">
+                    {deadAirProgress < 35 ? 'วิเคราะห์ช่วงเงียบ...' : deadAirProgress < 92 ? 'กำลังตัด Dead Air...' : 'รวมคลิป...'} {deadAirProgress}%
+                  </p>
                   <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
                     <div className="h-full bg-[#1E3A5F] rounded-full transition-all duration-300" style={{ width: `${deadAirProgress}%` }} />
                   </div>
