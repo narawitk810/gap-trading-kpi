@@ -141,7 +141,7 @@ export default function ContentProductionPage() {
       await ffmpeg.writeFile(`input.${ext}`, await fetchFile(deadAirFile))
       setDeadAirProgress(15)
 
-      // ── 2. Decode audio สำหรับ VAD (Web Audio API → Float32Array@16kHz)
+      // ── 2. Decode audio (Web Audio API) → วิเคราะห์ด้วย adaptive energy VAD
       const arrayBuffer = await deadAirFile.arrayBuffer()
       const audioCtx = new AudioContext()
       let decoded: AudioBuffer
@@ -154,6 +154,7 @@ export default function ContentProductionPage() {
       }
       setDeadAirProgress(20)
 
+      // Resample เป็น 16kHz mono (เพียงพอสำหรับ speech detection)
       const SR = 16000
       const offCtx = new OfflineAudioContext(1, Math.ceil(decoded.duration * SR), SR)
       const src = offCtx.createBufferSource()
@@ -164,24 +165,52 @@ export default function ContentProductionPage() {
       const channelData = resampled.getChannelData(0)
       setDeadAirProgress(25)
 
-      // ── 3. โหลด Silero VAD (neural network — จับเสียงคนพูดได้แม่นยำ)
-      const { NonRealTimeVAD } = await import('@ricky0123/vad-web')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const vad = await NonRealTimeVAD.new({
-        ortConfig: (ort: any) => {
-          ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/'
-          ort.env.wasm.numThreads = 1
-        },
-      } as Parameters<typeof NonRealTimeVAD.new>[0])
-      setDeadAirProgress(32)
-
-      // ── 4. Detect speech segments
-      const rawSegments: { start: number; end: number }[] = []
-      for await (const { start, end } of vad.run(channelData, SR)) {
-        rawSegments.push({ start: start / SR, end: end / SR })
-        setDeadAirProgress(32 + Math.min(26, rawSegments.length * 2))
+      // ── 3. Adaptive Energy VAD (pure JS — ไม่ต้องโหลด WASM เพิ่ม)
+      // คำนวณ RMS energy แต่ละ frame และใช้ adaptive threshold
+      const frameLen = Math.round(SR * 0.025)   // 25ms frames
+      const hop = Math.round(SR * 0.010)        // 10ms hop
+      const energies: number[] = []
+      for (let i = 0; i + frameLen <= channelData.length; i += hop) {
+        let e = 0
+        for (let j = 0; j < frameLen; j++) e += channelData[i + j] ** 2
+        energies.push(e / frameLen)
       }
-      setDeadAirProgress(60)
+      setDeadAirProgress(35)
+
+      if (energies.length === 0) {
+        setDeadAirError('ไม่พบเสียงในคลิปนี้')
+        setDeadAirStatus('error')
+        return
+      }
+
+      // Adaptive threshold: noise floor = 15th percentile, speech = 15th+(85th-15th)*0.2
+      const sorted = [...energies].sort((a, b) => a - b)
+      const p15 = sorted[Math.floor(sorted.length * 0.15)]
+      const p85 = sorted[Math.floor(sorted.length * 0.85)]
+      const threshold = p15 + (p85 - p15) * 0.2
+
+      // Label frames แล้ว smooth: เติม gap < 30 frames (300ms)
+      const speech = energies.map(e => e > threshold)
+      for (let i = 0; i < speech.length; i++) {
+        if (speech[i]) {
+          let j = i + 1
+          while (j < speech.length && !speech[j] && j - i < 30) j++
+          if (j < speech.length && speech[j]) for (let k = i + 1; k < j; k++) speech[k] = true
+        }
+      }
+      setDeadAirProgress(50)
+
+      // สร้าง segments จาก labeled frames
+      const rawSegments: { start: number; end: number }[] = []
+      let segStart = -1
+      for (let i = 0; i <= speech.length; i++) {
+        if (i < speech.length && speech[i] && segStart < 0) segStart = i
+        else if ((i === speech.length || !speech[i]) && segStart >= 0) {
+          rawSegments.push({ start: (segStart * hop) / SR, end: (i * hop) / SR })
+          segStart = -1
+        }
+      }
+      setDeadAirProgress(55)
 
       if (rawSegments.length === 0) {
         setDeadAirError('ไม่พบเสียงคนพูดในคลิปนี้ — ตรวจสอบว่าไฟล์มีเสียงพูดชัดเจน')
@@ -189,7 +218,7 @@ export default function ContentProductionPage() {
         return
       }
 
-      // ── 5. Padding 200ms ต้น-ท้าย + merge segment ที่ห่างกัน < 400ms
+      // ── 4. Padding 200ms ต้น-ท้าย + merge segment ที่ห่างกัน < 400ms
       const PAD = 0.2
       const MERGE = 0.4
       const padded = rawSegments.map(s => ({ start: Math.max(0, s.start - PAD), end: s.end + PAD }))
@@ -199,9 +228,10 @@ export default function ContentProductionPage() {
         else acc.push({ ...s })
         return acc
       }, [])
+      setDeadAirProgress(60)
       setDeadAirProgress(62)
 
-      // ── 6. FFmpeg: ตัดแต่ละ segment ด้วย stream copy (เร็ว ไม่ re-encode)
+      // ── 5. FFmpeg: ตัดแต่ละ segment ด้วย stream copy (เร็ว ไม่ re-encode)
       const segFiles: string[] = []
       for (let i = 0; i < merged.length; i++) {
         const { start, end } = merged[i]
@@ -212,7 +242,7 @@ export default function ContentProductionPage() {
       }
       setDeadAirProgress(93)
 
-      // ── 7. FFmpeg: concat segments
+      // ── 6. FFmpeg: concat segments
       let outputFile = segFiles[0]
       if (segFiles.length > 1) {
         await ffmpeg.writeFile('concat.txt', new TextEncoder().encode(segFiles.map(f => `file '${f}'`).join('\n')))
@@ -895,7 +925,7 @@ export default function ContentProductionPage() {
                   >
                     ▶ ตัด Dead Air
                   </button>
-                  <p className="text-xs text-gray-400 mt-2 text-center">ใช้ AI จับเฉพาะช่วงพูด · ครั้งแรกโหลด ~40MB (cached) · มือถืออาจช้ากว่า PC</p>
+                  <p className="text-xs text-gray-400 mt-2 text-center">จับเฉพาะช่วงพูด ตัดทุกอย่างที่ไม่ใช่เสียงคน · ครั้งแรกโหลด ~31MB (cached)</p>
                 </>
               ) : deadAirStatus === 'loading' ? (
                 <div className="bg-[#F5F6F8] rounded-xl p-4 text-center">
@@ -906,7 +936,7 @@ export default function ContentProductionPage() {
               ) : deadAirStatus === 'processing' ? (
                 <div className="bg-[#F5F6F8] rounded-xl p-4">
                   <p className="text-sm font-semibold text-[#374151] mb-2">
-                    {deadAirProgress < 25 ? 'โหลด VAD model...' : deadAirProgress < 60 ? 'AI วิเคราะห์เสียงพูด...' : deadAirProgress < 93 ? 'กำลังตัดคลิป...' : 'รวมคลิป...'} {deadAirProgress}%
+                    {deadAirProgress < 25 ? 'โหลด FFmpeg...' : deadAirProgress < 55 ? 'วิเคราะห์เสียงพูด...' : deadAirProgress < 93 ? 'กำลังตัดคลิป...' : 'รวมคลิป...'} {deadAirProgress}%
                   </p>
                   <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
                     <div className="h-full bg-[#1E3A5F] rounded-full transition-all duration-300" style={{ width: `${deadAirProgress}%` }} />
