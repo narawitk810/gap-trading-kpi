@@ -400,13 +400,6 @@ export default function Home() {
   const [stockPurchasingStaff, setStockPurchasingStaff] = useState<LiveStaffMember[]>([])
   const [stockPurchasingPickerOpen, setStockPurchasingPickerOpen] = useState(true)
   const [loadingStockPurchasing, setLoadingStockPurchasing] = useState(false)
-  const [stockInquiryOpen, setStockInquiryOpen] = useState(false)
-  const [stockInquiryNickname, setStockInquiryNickname] = useState('')
-  const [stockInquiryProduct, setStockInquiryProduct] = useState('')
-  const [stockInquiryNote, setStockInquiryNote] = useState('')
-  const [stockInquiryImage, setStockInquiryImage] = useState('')
-  const [stockInquiryStatus, setStockInquiryStatus] = useState<'idle' | 'confirm' | 'submitting' | 'done'>('idle')
-  const [stockInquiryError, setStockInquiryError] = useState('')
   const [packStaff, setPackStaff] = useState<LiveStaffMember[]>([])
   const [packPickerOpen, setPackPickerOpen] = useState(true)
   const [loadingPack, setLoadingPack] = useState(false)
@@ -908,21 +901,21 @@ export default function Home() {
         {/* สต๊อค&จัดซื้อ — quick links */}
         {formData.department === 'สต๊อค&จัดซื้อ' && (
           <div className="space-y-2">
-            <button
-              onClick={() => { setStockInquiryOpen(true); setStockInquiryStatus('idle'); setStockInquiryNickname(formData.nickname || ''); setStockInquiryProduct(''); setStockInquiryNote(''); setStockInquiryImage(''); setStockInquiryError('') }}
-              className="flex items-center gap-3 w-full bg-[#1E3A5F]/5 border border-[#1E3A5F]/30 rounded-2xl p-4 hover:bg-[#1E3A5F]/10 transition-colors"
+            <Link
+              href="/stock-inquiry"
+              className="flex items-center gap-3 bg-[#1E3A5F]/5 border border-[#1E3A5F]/30 rounded-2xl p-4 hover:bg-[#1E3A5F]/10 transition-colors"
             >
               <div className="w-10 h-10 bg-[#1E3A5F] rounded-xl flex items-center justify-center shrink-0 text-white text-lg">
                 🔍
               </div>
-              <div className="text-left">
+              <div>
                 <p className="text-sm font-bold text-[#1E3A5F]">สอบถาม Stock เร่งด่วน</p>
-                <p className="text-xs text-gray-400 mt-0.5">ส่งคำถามไปที่กลุ่ม LINE Stock ทันที</p>
+                <p className="text-xs text-gray-400 mt-0.5">ส่งคำถามไปที่กลุ่ม LINE Stock · ดูประวัติ</p>
               </div>
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-[#1E3A5F] ml-auto shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
-            </button>
+            </Link>
             <Link
               href="/disbursement"
               className="flex items-center gap-3 bg-orange-50 border border-orange-200 rounded-2xl p-4 hover:bg-orange-100 transition-colors"
@@ -3483,149 +3476,6 @@ export default function Home() {
                 {priceCheckLoading ? '⏳ กำลังวิเคราะห์...' : '🔍 เปิด Taobao / eBay / Shopee'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal สอบถาม Stock เร่งด่วน */}
-      {stockInquiryOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4"
-          onClick={(e) => { if (e.target === e.currentTarget && stockInquiryStatus !== 'submitting') { setStockInquiryOpen(false) } }}
-        >
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
-              <p className="font-bold text-[#1E3A5F]">🔍 สอบถาม Stock เร่งด่วน</p>
-              {stockInquiryStatus !== 'submitting' && (
-                <button onClick={() => setStockInquiryOpen(false)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
-              )}
-            </div>
-
-            {stockInquiryStatus === 'done' ? (
-              <div className="px-5 py-8 text-center space-y-3">
-                <div className="text-5xl">✅</div>
-                <p className="text-base font-bold text-[#16A34A]">ส่งคำถามเรียบร้อย</p>
-                <p className="text-sm text-gray-500">ระบบแจ้ง LINE กลุ่ม Stock แล้ว พนักงานจะนับและกรอกกลับมาทาง link ที่ส่งไป</p>
-                <button onClick={() => setStockInquiryOpen(false)} className="mt-2 w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-semibold text-sm">ปิด</button>
-              </div>
-            ) : stockInquiryStatus === 'submitting' ? (
-              <div className="px-5 py-8 text-center text-gray-400 text-sm">กำลังส่ง...</div>
-            ) : stockInquiryStatus === 'confirm' ? (
-              <div className="px-5 py-5 space-y-4">
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-1 text-sm text-amber-800">
-                  <p className="font-bold mb-2">ยืนยันข้อมูลก่อนส่ง</p>
-                  <p>ผู้สอบถาม: <span className="font-semibold">{stockInquiryNickname || '-'}</span></p>
-                  <p>สินค้า: <span className="font-semibold">{stockInquiryProduct}</span></p>
-                  {stockInquiryNote && <p>หมายเหตุ: {stockInquiryNote}</p>}
-                  {stockInquiryImage && (
-                    <img src={stockInquiryImage} alt="preview" className="w-full h-32 object-contain rounded-xl border border-amber-200 mt-2" />
-                  )}
-                </div>
-                {stockInquiryError && <p className="text-xs text-red-500">{stockInquiryError}</p>}
-                <div className="flex gap-2">
-                  <button onClick={() => setStockInquiryStatus('idle')} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600">แก้ไข</button>
-                  <button
-                    onClick={async () => {
-                      setStockInquiryStatus('submitting')
-                      setStockInquiryError('')
-                      try {
-                        const res = await fetch('/api/stock-inquiry', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ inquirer_nickname: stockInquiryNickname || 'ไม่ระบุ', product_name: stockInquiryProduct, note: stockInquiryNote, image_data: stockInquiryImage || undefined }),
-                        })
-                        const data = await res.json()
-                        if (!res.ok || !data.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด')
-                        setStockInquiryStatus('done')
-                      } catch (err) {
-                        setStockInquiryError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่')
-                        setStockInquiryStatus('confirm')
-                      }
-                    }}
-                    className="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] text-white text-sm font-bold"
-                  >
-                    ยืนยันส่ง
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="px-5 py-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#374151] mb-1.5">ชื่อผู้สอบถาม <span className="text-gray-400 font-normal">(ไม่บังคับ)</span></label>
-                  <input
-                    type="text"
-                    value={stockInquiryNickname}
-                    onChange={(e) => setStockInquiryNickname(e.target.value)}
-                    placeholder="เช่น น้องต้น"
-                    className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#374151] mb-1.5">ชื่อสินค้าที่ต้องการตรวจนับ <span className="text-red-500">*</span></label>
-                  <input
-                    type="text"
-                    value={stockInquiryProduct}
-                    onChange={(e) => setStockInquiryProduct(e.target.value)}
-                    placeholder="เช่น บัตรโฟกัสพลังงาน / โปสเตอร์ไม้"
-                    className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#374151] mb-1.5">รูปสินค้า <span className="text-gray-400 font-normal">(ไม่บังคับ)</span></label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      const reader = new FileReader()
-                      reader.onload = (ev) => {
-                        const dataUrl = ev.target?.result as string
-                        const img = new Image()
-                        img.onload = () => {
-                          const MAX = 800
-                          let { width, height } = img
-                          if (width > MAX || height > MAX) {
-                            if (width > height) { height = Math.round((height * MAX) / width); width = MAX }
-                            else { width = Math.round((width * MAX) / height); height = MAX }
-                          }
-                          const canvas = document.createElement('canvas')
-                          canvas.width = width; canvas.height = height
-                          canvas.getContext('2d')!.drawImage(img, 0, 0, width, height)
-                          setStockInquiryImage(canvas.toDataURL('image/jpeg', 0.7))
-                        }
-                        img.src = dataUrl
-                      }
-                      reader.readAsDataURL(file)
-                    }}
-                    className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1E3A5F]/10 file:text-[#1E3A5F]"
-                  />
-                  {stockInquiryImage && (
-                    <div className="relative mt-2">
-                      <img src={stockInquiryImage} alt="preview" className="w-full h-32 object-contain rounded-xl border border-[#E2E8F0]" />
-                      <button onClick={() => setStockInquiryImage('')} className="absolute top-1 right-1 bg-black/50 text-white rounded-full w-5 h-5 text-xs leading-none flex items-center justify-center">✕</button>
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#374151] mb-1.5">หมายเหตุ <span className="text-gray-400 font-normal">(ไม่บังคับ)</span></label>
-                  <input
-                    type="text"
-                    value={stockInquiryNote}
-                    onChange={(e) => setStockInquiryNote(e.target.value)}
-                    placeholder="เช่น ต้องรู้ภายใน 1 ชม."
-                    className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"
-                  />
-                </div>
-                <button
-                  disabled={!stockInquiryProduct.trim()}
-                  onClick={() => setStockInquiryStatus('confirm')}
-                  className="w-full py-3 rounded-xl bg-[#1E3A5F] text-white font-semibold text-sm disabled:opacity-40"
-                >
-                  ถัดไป
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}

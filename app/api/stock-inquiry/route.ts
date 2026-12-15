@@ -5,11 +5,26 @@ const BASE_URL = 'https://gap-trading-kpi.vercel.app'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
-  const id = searchParams.get('id')
-  if (!id) return new Response(null, { status: 404 })
-
   await ensureSchema()
   const db = getDb()
+
+  if (searchParams.get('list') === '1') {
+    const rows = await db.execute(
+      `SELECT i.id, i.inquirer_nickname, i.product_name, i.note, i.status, i.image_data, i.created_at,
+              COUNT(r.id) AS response_count,
+              MAX(r.responder_name) AS responder_name,
+              MAX(r.quantity) AS quantity,
+              MAX(r.note) AS response_note
+       FROM stock_inquiries i
+       LEFT JOIN stock_inquiry_responses r ON r.inquiry_id = i.id
+       GROUP BY i.id
+       ORDER BY i.created_at DESC LIMIT 30`
+    )
+    return NextResponse.json(rows.rows)
+  }
+
+  const id = searchParams.get('id')
+  if (!id) return new Response(null, { status: 404 })
 
   const inquiryRow = await db.execute({
     sql: 'SELECT * FROM stock_inquiries WHERE id=?',
