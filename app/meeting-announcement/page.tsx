@@ -7,6 +7,12 @@ type PageState = 'form' | 'confirm' | 'submitting' | 'done'
 
 const DEPARTMENTS = ['ไลฟ์สด', 'การตลาด', 'สต๊อค&จัดซื้อ', 'Creative', 'บุคคล', 'กีฬา', 'ผู้จัดการ']
 
+interface StaffRow {
+  id: string
+  name: string
+  department: string
+}
+
 interface MeetingRow {
   id: string
   announced_by: string
@@ -17,6 +23,7 @@ interface MeetingRow {
   note: string
   late_fine: number
   targets: string
+  members: string
   created_at: string
 }
 
@@ -41,6 +48,9 @@ export default function MeetingAnnouncementPage() {
   const [lateFine, setLateFine] = useState(false)
   const [targets, setTargets] = useState<string[]>([])
   const [allDepts, setAllDepts] = useState(false)
+  const [selectedMembers, setSelectedMembers] = useState<Record<string, string[]>>({})
+  const [expandedDept, setExpandedDept] = useState<string | null>(null)
+  const [staffByDept, setStaffByDept] = useState<Record<string, StaffRow[]>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState('')
   const [hasDraft, setHasDraft] = useState(false)
@@ -51,7 +61,7 @@ export default function MeetingAnnouncementPage() {
   const DRAFT_KEY = 'meeting_announcement_draft'
 
   function saveDraft() {
-    const draft = { announcedBy, title, meetingDate, meetingTime, location, note, lateFine, targets, allDepts }
+    const draft = { announcedBy, title, meetingDate, meetingTime, location, note, lateFine, targets, allDepts, selectedMembers }
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
     setHasDraft(true)
     setDraftSaved(true)
@@ -72,6 +82,7 @@ export default function MeetingAnnouncementPage() {
       setLateFine(!!d.lateFine)
       if (d.targets) setTargets(d.targets)
       if (d.allDepts) setAllDepts(d.allDepts)
+      if (d.selectedMembers) setSelectedMembers(d.selectedMembers)
     } catch { /* ignore */ }
   }
 
@@ -92,20 +103,50 @@ export default function MeetingAnnouncementPage() {
 
   useEffect(() => {
     loadHistory()
-    // ตรวจว่ามีฉบับร่างค้างไว้ไหม
     const raw = localStorage.getItem(DRAFT_KEY)
     if (raw) setHasDraft(true)
+    // Fetch all staff and group by dept
+    fetch('/api/live-staff')
+      .then((r) => r.json())
+      .then(({ staff }: { staff: StaffRow[] }) => {
+        const grouped: Record<string, StaffRow[]> = {}
+        for (const s of staff) {
+          if (!grouped[s.department]) grouped[s.department] = []
+          grouped[s.department].push(s)
+        }
+        setStaffByDept(grouped)
+      })
+      .catch(() => { /* staff list unavailable, still works */ })
   }, [])
 
   function toggleDept(dept: string) {
     setTargets((prev) =>
       prev.includes(dept) ? prev.filter((d) => d !== dept) : [...prev, dept]
     )
+    // Clear expanded if deselecting
+    setExpandedDept((prev) => (targets.includes(dept) && prev === dept ? null : prev))
   }
 
   function toggleAllDepts(checked: boolean) {
     setAllDepts(checked)
-    if (checked) setTargets([])
+    if (checked) {
+      setTargets([])
+      setExpandedDept(null)
+    }
+  }
+
+  function toggleMember(dept: string, name: string) {
+    setSelectedMembers((prev) => {
+      const current = prev[dept] || []
+      const next = current.includes(name) ? current.filter((n) => n !== name) : [...current, name]
+      return { ...prev, [dept]: next }
+    })
+  }
+
+  function getDeptLabel(dept: string): string {
+    const members = selectedMembers[dept]
+    if (!members?.length) return 'ทั้งแผนก'
+    return `${members.length} คน`
   }
 
   function validate() {
@@ -122,6 +163,11 @@ export default function MeetingAnnouncementPage() {
   async function handleSubmit() {
     setPageState('submitting')
     setSubmitError('')
+    const membersPayload: Record<string, string[]> = {}
+    for (const dept of targets) {
+      const m = selectedMembers[dept]
+      if (m?.length) membersPayload[dept] = m
+    }
     try {
       const res = await fetch('/api/meeting-announcement', {
         method: 'POST',
@@ -135,6 +181,7 @@ export default function MeetingAnnouncementPage() {
           note,
           late_fine: lateFine,
           targets: allDepts ? ['ทุกแผนก'] : targets,
+          members: allDepts ? {} : membersPayload,
         }),
       })
       const data = await res.json()
@@ -160,6 +207,8 @@ export default function MeetingAnnouncementPage() {
     setLateFine(false)
     setTargets([])
     setAllDepts(false)
+    setSelectedMembers({})
+    setExpandedDept(null)
     setErrors({})
     setSubmitError('')
   }
@@ -219,7 +268,19 @@ export default function MeetingAnnouncementPage() {
                 <p>หัวข้อ: <span className="font-semibold">{title}</span></p>
                 <p>วันที่: {formatDate(meetingDate)}  เวลา: {meetingTime} น.</p>
                 {location && <p>สถานที่: {location}</p>}
-                <p>แผนก: <span className="font-semibold">{resolvedTargets.join(', ')}</span></p>
+                {allDepts ? (
+                  <p>แผนก: <span className="font-semibold">ทุกแผนก</span></p>
+                ) : (
+                  <div>
+                    <p className="font-semibold mb-0.5">แผนก:</p>
+                    {targets.map((dept) => {
+                      const m = selectedMembers[dept]
+                      return (
+                        <p key={dept} className="ml-2">• {dept}: {m?.length ? m.join(', ') : 'ทั้งแผนก'}</p>
+                      )
+                    })}
+                  </div>
+                )}
                 {lateFine && <p>⚠️ มาสายปรับ 50 บาท</p>}
                 {note && <p>หมายเหตุ: {note}</p>}
               </div>
@@ -265,25 +326,83 @@ export default function MeetingAnnouncementPage() {
                     className="w-full border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30" />
                 </div>
 
+                {/* Department + employee selection */}
                 <div>
                   <label className="block text-xs font-semibold text-[#374151] mb-2">แผนกที่เรียกประชุม <span className="text-red-500">*</span></label>
+
+                  {/* All depts */}
                   <label className="flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-[#1E3A5F] bg-[#1E3A5F]/5 mb-2 cursor-pointer">
                     <input type="checkbox" checked={allDepts} onChange={(e) => toggleAllDepts(e.target.checked)}
                       className="w-4 h-4 accent-[#1E3A5F]" />
                     <span className="text-sm font-bold text-[#1E3A5F]">ทุกแผนก</span>
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {DEPARTMENTS.map((dept) => (
-                      <label key={dept} className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border cursor-pointer transition-colors ${
-                        allDepts ? 'opacity-40 cursor-not-allowed border-[#E2E8F0]' :
-                        targets.includes(dept) ? 'border-[#1E3A5F] bg-[#1E3A5F]/5' : 'border-[#E2E8F0] hover:bg-gray-50'
-                      }`}>
-                        <input type="checkbox" checked={targets.includes(dept)} disabled={allDepts}
-                          onChange={() => toggleDept(dept)} className="w-4 h-4 accent-[#1E3A5F]" />
-                        <span className="text-sm text-[#374151]">{dept}</span>
-                      </label>
-                    ))}
+
+                  {/* Individual depts with employee expand */}
+                  <div className="space-y-1">
+                    {DEPARTMENTS.map((dept) => {
+                      const isSelected = targets.includes(dept)
+                      const deptStaff = staffByDept[dept] || []
+                      const isExpanded = expandedDept === dept
+                      const memberCount = selectedMembers[dept]?.length || 0
+
+                      return (
+                        <div key={dept} className={`rounded-xl border transition-colors ${
+                          allDepts ? 'opacity-40 pointer-events-none border-[#E2E8F0]' :
+                          isSelected ? 'border-[#1E3A5F] bg-[#1E3A5F]/5' : 'border-[#E2E8F0]'
+                        }`}>
+                          <div className="flex items-center px-3 py-2.5 gap-2">
+                            <input type="checkbox" checked={isSelected} disabled={allDepts}
+                              onChange={() => toggleDept(dept)}
+                              className="w-4 h-4 accent-[#1E3A5F] shrink-0" />
+                            <span className="text-sm text-[#374151] flex-1">{dept}</span>
+                            {isSelected && deptStaff.length > 0 && (
+                              <>
+                                <span className="text-xs text-[#1E3A5F] font-semibold">
+                                  {memberCount > 0 ? `${memberCount} คน` : 'ทั้งแผนก'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedDept(isExpanded ? null : dept)}
+                                  className="text-[#1E3A5F] text-xs px-2 py-1 rounded-lg hover:bg-[#1E3A5F]/10 font-semibold"
+                                >
+                                  {isExpanded ? '▲ ซ่อน' : '▼ เลือกรายชื่อ'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+
+                          {isSelected && isExpanded && deptStaff.length > 0 && (
+                            <div className="border-t border-[#E2E8F0] px-3 py-2 space-y-1 bg-white rounded-b-xl">
+                              <p className="text-xs text-gray-400 mb-1.5">ติ๊กชื่อที่ต้องการ — ถ้าไม่ติ๊กใดเลย = ทั้งแผนก</p>
+                              {deptStaff.map((s) => {
+                                const checked = (selectedMembers[dept] || []).includes(s.name)
+                                return (
+                                  <label key={s.id} className={`flex items-center gap-2 px-2 py-2 rounded-lg cursor-pointer transition-colors ${
+                                    checked ? 'bg-[#1E3A5F]/10' : 'hover:bg-gray-50'
+                                  }`}>
+                                    <input type="checkbox" checked={checked}
+                                      onChange={() => toggleMember(dept, s.name)}
+                                      className="w-4 h-4 accent-[#1E3A5F] shrink-0" />
+                                    <span className="text-sm text-[#374151]">{s.name}</span>
+                                  </label>
+                                )
+                              })}
+                              {memberCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMembers((prev) => ({ ...prev, [dept]: [] }))}
+                                  className="text-xs text-gray-400 mt-1 underline"
+                                >
+                                  ล้างการเลือก (เปลี่ยนเป็นทั้งแผนก)
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
+
                   {errors.targets && <p className="text-xs text-red-500 mt-1">{errors.targets}</p>}
                 </div>
 
@@ -332,6 +451,7 @@ export default function MeetingAnnouncementPage() {
           )}
           {history.map((row) => {
             const parsedTargets: string[] = (() => { try { return JSON.parse(row.targets) } catch { return [] } })()
+            const parsedMembers: Record<string, string[]> = (() => { try { return JSON.parse(row.members || '{}') } catch { return {} } })()
             return (
               <div key={row.id} className="bg-white rounded-2xl shadow-sm p-4 space-y-1.5">
                 <p className="text-sm font-bold text-[#1E3A5F]">{row.title}</p>
@@ -339,7 +459,18 @@ export default function MeetingAnnouncementPage() {
                   📅 {formatDate(row.meeting_date)}  ⏰ {row.meeting_time} น.
                   {row.location ? `  📍 ${row.location}` : ''}
                 </p>
-                <p className="text-xs text-gray-500">👥 {parsedTargets.join(', ')}</p>
+                <div className="text-xs text-gray-500">
+                  {parsedTargets.includes('ทุกแผนก') ? (
+                    <span>👥 ทุกแผนก</span>
+                  ) : (
+                    parsedTargets.map((dept) => {
+                      const m = parsedMembers[dept]
+                      return (
+                        <p key={dept}>👥 {dept}: {m?.length ? m.join(', ') : 'ทั้งแผนก'}</p>
+                      )
+                    })
+                  )}
+                </div>
                 {row.late_fine ? <p className="text-xs text-red-500 font-semibold">⚠️ มาสายปรับ 50 บาท</p> : null}
                 {row.note ? <p className="text-xs text-gray-400">📝 {row.note}</p> : null}
                 <p className="text-xs text-gray-400">แจ้งโดย {row.announced_by} · {formatCreatedAt(row.created_at)}</p>
