@@ -2486,7 +2486,7 @@ export default function Home() {
           </div>
         )}
 
-        {formData.department === 'บุคคล' && (
+        {(formData.department === 'บุคคล' || formData.department === 'ผู้จัดการไลฟ์สด') && (
           <Link
             href="/meeting-announcement"
             className="flex items-center gap-3 bg-[#1E3A5F]/5 border border-[#1E3A5F]/30 rounded-2xl p-4 hover:bg-[#1E3A5F]/10 transition-colors"
