@@ -106,13 +106,15 @@ export default function MeetingAnnouncementPage() {
     const raw = localStorage.getItem(DRAFT_KEY)
     if (raw) setHasDraft(true)
     // Fetch all staff and group by dept
+    const LINE_DEPTS = new Set(['ไลฟ์สด', 'การตลาด', 'สต๊อค&จัดซื้อ', 'Creative', 'บุคคล', 'กีฬา', 'ผู้จัดการ'])
     fetch('/api/live-staff')
       .then((r) => r.json())
       .then(({ staff }: { staff: StaffRow[] }) => {
         const grouped: Record<string, StaffRow[]> = {}
         for (const s of staff) {
-          if (!grouped[s.department]) grouped[s.department] = []
-          grouped[s.department].push(s)
+          const dept = LINE_DEPTS.has(s.department) ? s.department : 'บุคคล'
+          if (!grouped[dept]) grouped[dept] = []
+          grouped[dept].push(s)
         }
         setStaffByDept(grouped)
       })
