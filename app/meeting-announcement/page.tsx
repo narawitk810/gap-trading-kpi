@@ -43,8 +43,42 @@ export default function MeetingAnnouncementPage() {
   const [allDepts, setAllDepts] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState('')
+  const [hasDraft, setHasDraft] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(false)
   const [history, setHistory] = useState<MeetingRow[]>([])
   const [historyLoading, setHistoryLoading] = useState(true)
+
+  const DRAFT_KEY = 'meeting_announcement_draft'
+
+  function saveDraft() {
+    const draft = { announcedBy, title, meetingDate, meetingTime, location, note, lateFine, targets, allDepts }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    setHasDraft(true)
+    setDraftSaved(true)
+    setTimeout(() => setDraftSaved(false), 2000)
+  }
+
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY)
+      if (!raw) return
+      const d = JSON.parse(raw)
+      if (d.announcedBy) setAnnouncedBy(d.announcedBy)
+      if (d.title) setTitle(d.title)
+      if (d.meetingDate) setMeetingDate(d.meetingDate)
+      if (d.meetingTime) setMeetingTime(d.meetingTime)
+      if (d.location) setLocation(d.location)
+      if (d.note) setNote(d.note)
+      setLateFine(!!d.lateFine)
+      if (d.targets) setTargets(d.targets)
+      if (d.allDepts) setAllDepts(d.allDepts)
+    } catch { /* ignore */ }
+  }
+
+  function clearDraft() {
+    localStorage.removeItem(DRAFT_KEY)
+    setHasDraft(false)
+  }
 
   async function loadHistory() {
     setHistoryLoading(true)
@@ -56,7 +90,12 @@ export default function MeetingAnnouncementPage() {
     }
   }
 
-  useEffect(() => { loadHistory() }, [])
+  useEffect(() => {
+    loadHistory()
+    // ตรวจว่ามีฉบับร่างค้างไว้ไหม
+    const raw = localStorage.getItem(DRAFT_KEY)
+    if (raw) setHasDraft(true)
+  }, [])
 
   function toggleDept(dept: string) {
     setTargets((prev) =>
@@ -100,6 +139,7 @@ export default function MeetingAnnouncementPage() {
       })
       const data = await res.json()
       if (!res.ok || !data.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด')
+      clearDraft()
       setPageState('done')
       loadHistory()
     } catch (err) {
@@ -109,6 +149,7 @@ export default function MeetingAnnouncementPage() {
   }
 
   function resetForm() {
+    clearDraft()
     setPageState('form')
     setAnnouncedBy('')
     setTitle('')
@@ -146,7 +187,30 @@ export default function MeetingAnnouncementPage() {
           </div>
         ) : (
           <div className="bg-white rounded-3xl shadow-sm p-5 space-y-4">
-            <p className="text-xs font-semibold text-[#374151] uppercase tracking-wide">ประกาศใหม่</p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-[#374151] uppercase tracking-wide">ประกาศใหม่</p>
+              {pageState === 'form' && (
+                <button onClick={saveDraft}
+                  className="text-xs px-3 py-1.5 rounded-lg border border-[#1E3A5F]/30 text-[#1E3A5F] font-semibold">
+                  {draftSaved ? '✓ บันทึกแล้ว' : '📝 บันทึกฉบับร่าง'}
+                </button>
+              )}
+            </div>
+
+            {hasDraft && pageState === 'form' && (
+              <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-blue-700">มีฉบับร่างที่บันทึกไว้</p>
+                  <p className="text-xs text-blue-500 mt-0.5">กดโหลดเพื่อดึงข้อมูลกลับมา</p>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => { loadDraft(); setHasDraft(false) }}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">โหลด</button>
+                  <button onClick={clearDraft}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-blue-200 text-blue-500">ลบ</button>
+                </div>
+              </div>
+            )}
 
             {pageState === 'confirm' && (
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1 text-sm text-amber-800">
