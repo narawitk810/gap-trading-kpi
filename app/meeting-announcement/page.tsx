@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 type PageState = 'form' | 'confirm' | 'submitting' | 'done'
 
-const DEPARTMENTS = ['ไลฟ์สด', 'การตลาด', 'สต๊อค&จัดซื้อ', 'Creative', 'บุคคล', 'กีฬา', 'ผู้จัดการ']
+const DEPARTMENTS = ['ไลฟ์สด', 'การตลาด', 'สต๊อค&จัดซื้อ', 'Creative', 'บุคคล', 'ผู้จัดการ']
 
 interface StaffRow {
   id: string
@@ -106,9 +106,10 @@ export default function MeetingAnnouncementPage() {
     const raw = localStorage.getItem(DRAFT_KEY)
     if (raw) setHasDraft(true)
     // Fetch all staff and group by dept
-    const LINE_DEPTS = new Set(['ไลฟ์สด', 'การตลาด', 'สต๊อค&จัดซื้อ', 'Creative', 'บุคคล', 'กีฬา', 'ผู้จัดการ'])
+    const LINE_DEPTS = new Set(['ไลฟ์สด', 'การตลาด', 'สต๊อค&จัดซื้อ', 'Creative', 'บุคคล', 'ผู้จัดการ'])
     const DEPT_REMAP: Record<string, string> = {
       'บัญชี&การเงิน': 'ผู้จัดการ',
+      'กีฬา': 'ผู้จัดการ',
     }
     fetch('/api/live-staff')
       .then((r) => r.json())
