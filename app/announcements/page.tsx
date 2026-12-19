@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { DEPARTMENTS } from '@/types/kpi'
 
@@ -104,6 +104,8 @@ export default function AnnouncementsPage() {
   const [companyRules, setCompanyRules] = useState<DeptRule[]>([])
   const [loadingCompanyRules, setLoadingCompanyRules] = useState(false)
   const [companyRulesLoaded, setCompanyRulesLoaded] = useState(false)
+  const [readUrgentIds, setReadUrgentIds] = useState<Set<string>>(new Set())
+  const stockSectionRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const ts = localStorage.getItem(STORAGE_KEY)
@@ -133,6 +135,10 @@ export default function AnnouncementsPage() {
   useEffect(() => {
     if (!verified) return
     try {
+      const stored = localStorage.getItem('urgent_promo_read')
+      if (stored) setReadUrgentIds(new Set(JSON.parse(stored)))
+    } catch { /* ignore */ }
+    try {
       const raw = localStorage.getItem(DATA_CACHE_KEY)
       if (raw) {
         const { ann, stock } = JSON.parse(raw)
@@ -145,6 +151,15 @@ export default function AnnouncementsPage() {
     } catch { /* ignore */ }
     fetchData()
   }, [verified, fetchData])
+
+  function markUrgentRead(id: string) {
+    setReadUrgentIds((prev) => {
+      const next = new Set(prev)
+      next.add(id)
+      localStorage.setItem('urgent_promo_read', JSON.stringify(Array.from(next)))
+      return next
+    })
+  }
 
   const fetchDeptAnn = useCallback((dept: string) => {
     setLoadingDeptAnn(true)
@@ -332,6 +347,20 @@ export default function AnnouncementsPage() {
           ))}
         </div>
       </div>
+
+      {/* Urgent promo notification banner */}
+      {stockItems.some((item) => item.urgent_promo && !readUrgentIds.has(item.id)) && (
+        <button
+          onClick={() => stockSectionRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          className="w-full flex items-center gap-3 bg-[#DC2626] text-white px-4 py-3.5 text-sm font-bold"
+        >
+          <span className="text-xl animate-bounce">🔥</span>
+          <span className="flex-1 text-left leading-snug">
+            มีโปรเร่งด่วน {stockItems.filter((item) => item.urgent_promo && !readUrgentIds.has(item.id)).length} รายการที่ยังไม่ได้รับทราบ
+          </span>
+          <span className="text-white/80 text-xs shrink-0">กดดูด้านล่าง ↓</span>
+        </button>
+      )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
         {/* Tab: ประกาศสำคัญ */}
@@ -546,7 +575,7 @@ export default function AnnouncementsPage() {
         )}
 
         {/* สินค้าเข้า — แสดงอยู่เสมอใต้ tabs */}
-        <div>
+        <div ref={stockSectionRef}>
           <h2 className="text-sm font-bold text-[#1E3A5F] mb-3 px-1">📦 สินค้าเข้า</h2>
           {stockItems.length > 0 && (
             <div className="relative mb-3">
@@ -608,7 +637,9 @@ export default function AnnouncementsPage() {
                           className={`border-t border-[#E2E8F0] cursor-pointer transition-colors ${
                             selectedStockId === item.id
                               ? 'bg-yellow-200 border-l-4 border-l-yellow-500'
-                              : idx % 2 === 1 ? 'bg-[#FAFBFC] hover:bg-yellow-50' : 'bg-white hover:bg-yellow-50'
+                              : item.urgent_promo && !readUrgentIds.has(item.id)
+                                ? 'bg-red-50 hover:bg-red-100'
+                                : idx % 2 === 1 ? 'bg-[#FAFBFC] hover:bg-yellow-50' : 'bg-white hover:bg-yellow-50'
                           }`}
                         >
                           <td className="px-3 py-3 text-xs max-w-[140px]">
@@ -667,10 +698,28 @@ export default function AnnouncementsPage() {
                           <td className="px-2 py-3 text-xs text-[#374151]">
                             {item.allocation || <span className="text-gray-300">—</span>}
                           </td>
-                          <td className="px-3 py-3 min-w-[160px]">
-                            {item.urgent_promo
-                              ? <span className="inline-block bg-[#DC2626]/10 text-[#DC2626] font-semibold text-xs px-2.5 py-1 rounded-lg leading-snug">{item.urgent_promo}</span>
-                              : <span className="text-gray-300 text-xs">—</span>}
+                          <td className="px-3 py-3 min-w-[160px]" onClick={(e) => e.stopPropagation()}>
+                            {item.urgent_promo ? (
+                              <div className="space-y-1.5">
+                                <span className={`inline-block font-semibold text-xs px-2.5 py-1 rounded-lg leading-snug ${
+                                  !readUrgentIds.has(item.id)
+                                    ? 'bg-[#DC2626] text-white animate-pulse'
+                                    : 'bg-[#DC2626]/10 text-[#DC2626]'
+                                }`}>
+                                  {item.urgent_promo}
+                                </span>
+                                {!readUrgentIds.has(item.id) && (
+                                  <button
+                                    onClick={() => markUrgentRead(item.id)}
+                                    className="block text-xs bg-[#16A34A] text-white px-3 py-1 rounded-lg font-semibold"
+                                  >
+                                    ✓ รับทราบ
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-gray-300 text-xs">—</span>
+                            )}
                           </td>
                           <td className="px-2 py-3 text-center">
                             {item.status === 'pending' ? (
