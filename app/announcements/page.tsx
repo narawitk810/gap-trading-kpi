@@ -92,6 +92,7 @@ export default function AnnouncementsPage() {
   const [loadingData, setLoadingData] = useState(false)
   const [imageModal, setImageModal] = useState<string | null>(null)
   const [stockSearch, setStockSearch] = useState('')
+  const [stockFilter, setStockFilter] = useState<'all' | 'urgent'>('all')
   const [selectedStockId, setSelectedStockId] = useState<string | null>(null)
 
   const [annTab, setAnnTab] = useState<'important' | 'company' | 'dept' | 'rules'>('important')
@@ -583,7 +584,24 @@ export default function AnnouncementsPage() {
 
         {/* สินค้าเข้า — แสดงอยู่เสมอใต้ tabs */}
         <div ref={stockSectionRef}>
-          <h2 className="text-sm font-bold text-[#1E3A5F] mb-3 px-1">📦 สินค้าเข้า</h2>
+          <div className="flex items-center justify-between mb-3 px-1">
+            <h2 className="text-sm font-bold text-[#1E3A5F]">📦 สินค้าเข้า</h2>
+            <button
+              onClick={() => setStockFilter((prev) => prev === 'urgent' ? 'all' : 'urgent')}
+              className={`relative flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full transition-colors ${
+                stockFilter === 'urgent'
+                  ? 'bg-[#DC2626] text-white'
+                  : 'bg-[#DC2626]/10 text-[#DC2626] border border-[#DC2626]/30'
+              }`}
+            >
+              🔥 โปรเร่งด่วน
+              {unreadUrgentCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] bg-[#DC2626] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 border-2 border-white">
+                  {unreadUrgentCount}
+                </span>
+              )}
+            </button>
+          </div>
           {stockItems.length > 0 && (
             <div className="relative mb-3">
               <svg xmlns="http://www.w3.org/2000/svg" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -632,7 +650,8 @@ export default function AnnouncementsPage() {
                   </thead>
                   <tbody>
                     {stockItems.filter((item) =>
-                      item.product_name.toLowerCase().includes(stockSearch.toLowerCase())
+                      item.product_name.toLowerCase().includes(stockSearch.toLowerCase()) &&
+                      (stockFilter === 'all' || !!item.urgent_promo)
                     ).map((item, idx) => {
                       let pricing: PricingData | null = null
                       try { pricing = item.pricing_data ? JSON.parse(item.pricing_data) : null } catch { pricing = null }
@@ -741,11 +760,12 @@ export default function AnnouncementsPage() {
                       )
                     })}
                     {stockItems.filter((item) =>
-                      item.product_name.toLowerCase().includes(stockSearch.toLowerCase())
-                    ).length === 0 && stockSearch && (
+                      item.product_name.toLowerCase().includes(stockSearch.toLowerCase()) &&
+                      (stockFilter === 'all' || !!item.urgent_promo)
+                    ).length === 0 && (stockSearch || stockFilter === 'urgent') && (
                       <tr>
                         <td colSpan={12} className="px-4 py-8 text-center text-sm text-gray-400">
-                          ไม่พบสินค้า &quot;{stockSearch}&quot;
+                          {stockFilter === 'urgent' && !stockSearch ? 'ยังไม่มีโปรเร่งด่วน' : `ไม่พบสินค้า "${stockSearch}"`}
                         </td>
                       </tr>
                     )}
