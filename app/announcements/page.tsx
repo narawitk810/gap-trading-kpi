@@ -277,6 +277,13 @@ export default function AnnouncementsPage() {
     )
   }
 
+  const latestUrgentIds = new Set(
+    stockItems.filter((i) => i.urgent_promo).slice(0, 3).map((i) => i.id)
+  )
+  const unreadUrgentCount = stockItems.filter(
+    (i) => latestUrgentIds.has(i.id) && !readUrgentIds.has(i.id)
+  ).length
+
   return (
     <div className="min-h-screen bg-[#F5F6F8]">
       <div className="bg-[#1E3A5F] text-white px-4 py-5 shadow-md">
@@ -349,14 +356,14 @@ export default function AnnouncementsPage() {
       </div>
 
       {/* Urgent promo notification banner */}
-      {stockItems.some((item) => item.urgent_promo && !readUrgentIds.has(item.id)) && (
+      {unreadUrgentCount > 0 && (
         <button
           onClick={() => stockSectionRef.current?.scrollIntoView({ behavior: 'smooth' })}
           className="w-full flex items-center gap-3 bg-[#DC2626] text-white px-4 py-3.5 text-sm font-bold"
         >
           <span className="text-xl animate-bounce">🔥</span>
           <span className="flex-1 text-left leading-snug">
-            มีโปรเร่งด่วน {stockItems.filter((item) => item.urgent_promo && !readUrgentIds.has(item.id)).length} รายการที่ยังไม่ได้รับทราบ
+            มีโปรเร่งด่วน {unreadUrgentCount} รายการที่ยังไม่ได้รับทราบ
           </span>
           <span className="text-white/80 text-xs shrink-0">กดดูด้านล่าง ↓</span>
         </button>
@@ -637,7 +644,7 @@ export default function AnnouncementsPage() {
                           className={`border-t border-[#E2E8F0] cursor-pointer transition-colors ${
                             selectedStockId === item.id
                               ? 'bg-yellow-200 border-l-4 border-l-yellow-500'
-                              : item.urgent_promo && !readUrgentIds.has(item.id)
+                              : latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id)
                                 ? 'bg-red-50 hover:bg-red-100'
                                 : idx % 2 === 1 ? 'bg-[#FAFBFC] hover:bg-yellow-50' : 'bg-white hover:bg-yellow-50'
                           }`}
@@ -702,13 +709,13 @@ export default function AnnouncementsPage() {
                             {item.urgent_promo ? (
                               <div className="space-y-1.5">
                                 <span className={`inline-block font-semibold text-xs px-2.5 py-1 rounded-lg leading-snug ${
-                                  !readUrgentIds.has(item.id)
+                                  latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id)
                                     ? 'bg-[#DC2626] text-white animate-pulse'
                                     : 'bg-[#DC2626]/10 text-[#DC2626]'
                                 }`}>
                                   {item.urgent_promo}
                                 </span>
-                                {!readUrgentIds.has(item.id) && (
+                                {latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id) && (
                                   <button
                                     onClick={() => markUrgentRead(item.id)}
                                     className="block text-xs bg-[#16A34A] text-white px-3 py-1 rounded-lg font-semibold"
