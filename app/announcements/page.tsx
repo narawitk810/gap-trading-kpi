@@ -279,7 +279,7 @@ export default function AnnouncementsPage() {
   }
 
   const latestUrgentIds = new Set(
-    stockItems.filter((i) => i.urgent_promo).slice(0, 3).map((i) => i.id)
+    stockItems.filter((i) => i.urgent_promo).map((i) => i.id)
   )
   const unreadUrgentCount = stockItems.filter(
     (i) => latestUrgentIds.has(i.id) && !readUrgentIds.has(i.id)
