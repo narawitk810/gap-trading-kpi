@@ -800,9 +800,36 @@ export default function Home() {
   const extraPayload = buildExtraDataPayload(formData.department, extra, channelRows)
 
   return (
-    <div className="min-h-screen bg-[#F5F6F8]">
-      {/* Header */}
-      <div className="bg-[#1E3A5F] text-white px-4 py-5 text-center shadow-md relative">
+    <div className="min-h-screen bg-[#F5F6F8] lg:flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#1E3A5F] z-30 shadow-2xl">
+        <div className="flex flex-col items-center px-6 pt-10 pb-8 border-b border-white/10">
+          <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mb-4 border border-white/20">
+            <span className="text-3xl font-black text-white">G</span>
+          </div>
+          <h1 className="text-lg font-bold text-white tracking-wide">GAP TRADING</h1>
+          <p className="text-xs text-white/50 mt-0.5">& NAKAMA</p>
+          <p className="text-[11px] text-white/35 text-center mt-3 leading-relaxed">Every Pack · Every Box · Every Smile</p>
+        </div>
+        <nav className="flex-1 px-4 py-6 space-y-1">
+          <p className="text-[9px] font-bold text-white/30 uppercase tracking-widest px-3 mb-3">เมนูหลัก</p>
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/15 text-white cursor-default">
+            <span className="text-base">📋</span>
+            <span className="text-sm font-semibold">กรอก KPI รายวัน</span>
+          </div>
+          <Link href="/announcements" className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors">
+            <span className="text-base">📢</span>
+            <span className="text-sm font-medium">ประกาศและสินค้า</span>
+          </Link>
+        </nav>
+        <div className="px-6 py-5 border-t border-white/10 text-center">
+          <p className="text-[10px] text-white/40">ระบบ KPI การทำงาน</p>
+          <p className="text-[10px] text-white/25 mt-1">GAP TRADING © 2024</p>
+        </div>
+      </aside>
+      <div className="lg:ml-72 flex-1 min-w-0">
+      {/* Mobile Header */}
+      <div className="lg:hidden bg-[#1E3A5F] text-white px-4 py-5 text-center shadow-md relative">
         <h1 className="text-xl font-bold tracking-wide">GAP TRADING & NAKAMA</h1>
         <p className="text-sm mt-1" style={{ opacity: 0.75 }}>
           Every Pack Every Box Every Smile
@@ -821,7 +848,32 @@ export default function Home() {
         </button>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 py-6 space-y-5 pb-10">
+      {/* Desktop top bar */}
+      <div className="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 py-4 shadow-sm sticky top-0 z-20">
+        <div>
+          <h2 className="text-lg font-bold text-[#1E3A5F]">กรอก KPI รายวัน</h2>
+          {formData.department && (
+            <p className="text-xs text-gray-400 mt-0.5">แผนก: <span className="font-semibold text-[#374151]">{formData.department}</span></p>
+          )}
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-right">
+            <p className="text-sm font-semibold text-[#374151]">{formData.date}</p>
+            <p className="text-xs text-gray-400">{formData.time} น.</p>
+          </div>
+          <button
+            onClick={() => window.location.reload()}
+            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-[#F5F6F8] transition-colors text-gray-400 hover:text-[#1E3A5F]"
+            title="รีเฟรชหน้า"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-lg lg:max-w-3xl mx-auto px-4 lg:px-10 py-6 space-y-5 pb-10">
         {/* Draft banner */}
         {hasDraft && pageState === 'form' && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
@@ -3214,6 +3266,7 @@ export default function Home() {
             ร้องเรียนด้านการทำงานร่วมกัน
           </Link>
         </div>
+      </div>
       </div>
 
       {/* Draft saved toast */}
