@@ -727,7 +727,7 @@ export default function AnnouncementsPage() {
                           <td className="px-3 py-3 min-w-[160px]" onClick={(e) => e.stopPropagation()}>
                             {item.urgent_promo ? (
                               <div className="space-y-1.5">
-                                <span className={`inline-block font-semibold text-xs px-2.5 py-1 rounded-lg leading-snug ${
+                                <span className={`inline-block font-semibold text-xs px-2.5 py-1 rounded-lg leading-snug whitespace-pre-wrap ${
                                   latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id)
                                     ? 'bg-[#DC2626] text-white animate-pulse'
                                     : 'bg-[#DC2626]/10 text-[#DC2626]'
