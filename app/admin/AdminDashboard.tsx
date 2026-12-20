@@ -551,6 +551,7 @@ export default function AdminDashboard() {
   const [allocationStatus, setAllocationStatus] = useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({})
   const [urgentPromoEdits, setUrgentPromoEdits] = useState<Record<string, string>>({})
   const [urgentPromoStatus, setUrgentPromoStatus] = useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({})
+  const [lineNotifyStatus, setLineNotifyStatus] = useState<Record<string, 'idle' | 'sending' | 'sent' | 'error'>>({})
   const [costEdits, setCostEdits] = useState<Record<string, string>>({})
   const [costStatus, setCostStatus] = useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({})
   const [pricingModal, setPricingModal] = useState<StockArrival | null>(null)
@@ -3354,36 +3355,68 @@ export default function AdminDashboard() {
                                   </div>
                                 )
                               })()}
-                              {urgentPromoStatus[r.id] === 'saved' ? (
-                                <span className="text-[10px] text-[#16A34A] font-semibold">✓ บันทึกแล้ว</span>
-                              ) : urgentPromoStatus[r.id] === 'error' ? (
-                                <span className="text-[10px] text-[#DC2626]">ผิดพลาด</span>
-                              ) : (
-                                <button
-                                  onClick={async () => {
-                                    const val = (urgentPromoEdits[r.id] ?? (r.urgent_promo || '')).trim()
-                                    setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'saving' }))
-                                    try {
-                                      const res = await fetch('/api/stock-arrival', {
-                                        method: 'PATCH',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ id: r.id, action: 'update_urgent_promo', urgent_promo: val }),
-                                      })
-                                      if (!res.ok) throw new Error()
-                                      setStockArrivals(prev => prev.map(x => x.id === r.id ? { ...x, urgent_promo: val } : x))
-                                      setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'saved' }))
-                                      setTimeout(() => setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' })), 2000)
-                                    } catch {
-                                      setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'error' }))
-                                      setTimeout(() => setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' })), 3000)
-                                    }
-                                  }}
-                                  disabled={urgentPromoStatus[r.id] === 'saving'}
-                                  className="text-[10px] bg-[#DC2626] text-white px-2 py-0.5 rounded-lg disabled:opacity-50 whitespace-nowrap"
-                                >
-                                  {urgentPromoStatus[r.id] === 'saving' ? '...' : 'บันทึก'}
-                                </button>
-                              )}
+                              <div className="flex gap-1 flex-wrap items-center">
+                                {urgentPromoStatus[r.id] === 'saved' ? (
+                                  <span className="text-[10px] text-[#16A34A] font-semibold">✓ บันทึกแล้ว</span>
+                                ) : urgentPromoStatus[r.id] === 'error' ? (
+                                  <span className="text-[10px] text-[#DC2626]">ผิดพลาด</span>
+                                ) : (
+                                  <button
+                                    onClick={async () => {
+                                      const val = (urgentPromoEdits[r.id] ?? (r.urgent_promo || '')).trim()
+                                      setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'saving' }))
+                                      try {
+                                        const res = await fetch('/api/stock-arrival', {
+                                          method: 'PATCH',
+                                          headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify({ id: r.id, action: 'update_urgent_promo', urgent_promo: val }),
+                                        })
+                                        if (!res.ok) throw new Error()
+                                        setStockArrivals(prev => prev.map(x => x.id === r.id ? { ...x, urgent_promo: val } : x))
+                                        setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'saved' }))
+                                        setTimeout(() => setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' })), 2000)
+                                      } catch {
+                                        setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'error' }))
+                                        setTimeout(() => setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' })), 3000)
+                                      }
+                                    }}
+                                    disabled={urgentPromoStatus[r.id] === 'saving'}
+                                    className="text-[10px] bg-[#DC2626] text-white px-2 py-0.5 rounded-lg disabled:opacity-50 whitespace-nowrap"
+                                  >
+                                    {urgentPromoStatus[r.id] === 'saving' ? '...' : 'บันทึก'}
+                                  </button>
+                                )}
+                                {r.urgent_promo && (
+                                  lineNotifyStatus[r.id] === 'sent' ? (
+                                    <span className="text-[10px] text-[#16A34A] font-semibold">✓ ส่งแล้ว</span>
+                                  ) : lineNotifyStatus[r.id] === 'error' ? (
+                                    <span className="text-[10px] text-[#DC2626]">ผิดพลาด</span>
+                                  ) : (
+                                    <button
+                                      onClick={async () => {
+                                        setLineNotifyStatus(prev => ({ ...prev, [r.id]: 'sending' }))
+                                        try {
+                                          const res = await fetch('/api/notify-urgent-promo', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ id: r.id }),
+                                          })
+                                          if (!res.ok) throw new Error()
+                                          setLineNotifyStatus(prev => ({ ...prev, [r.id]: 'sent' }))
+                                          setTimeout(() => setLineNotifyStatus(prev => ({ ...prev, [r.id]: 'idle' })), 3000)
+                                        } catch {
+                                          setLineNotifyStatus(prev => ({ ...prev, [r.id]: 'error' }))
+                                          setTimeout(() => setLineNotifyStatus(prev => ({ ...prev, [r.id]: 'idle' })), 3000)
+                                        }
+                                      }}
+                                      disabled={lineNotifyStatus[r.id] === 'sending'}
+                                      className="text-[10px] bg-[#1E3A5F] text-white px-2 py-0.5 rounded-lg disabled:opacity-50 whitespace-nowrap"
+                                    >
+                                      {lineNotifyStatus[r.id] === 'sending' ? '...' : 'แจ้งลงไลน์'}
+                                    </button>
+                                  )
+                                )}
+                              </div>
                             </div>
                           </td>
                           <td className="px-4 py-3 text-center">
