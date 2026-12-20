@@ -127,7 +127,7 @@ function InputField({
 }
 
 const inputClass =
-  'w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]'
+  'w-full border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-[#1E3A5F] transition-colors'
 
 const CHANNEL_DEPTS = ['ไลฟ์สด', 'Sales Admin', 'การตลาด', 'Creative']
 const CHANNEL_LIST = [
@@ -829,23 +829,31 @@ export default function Home() {
       </aside>
       <div className="lg:ml-72 flex-1 min-w-0">
       {/* Mobile Header */}
-      <div className="lg:hidden bg-[#1E3A5F] text-white px-4 py-5 text-center shadow-md relative">
-        <h1 className="text-xl font-bold tracking-wide">GAP TRADING & NAKAMA</h1>
-        <p className="text-sm mt-1" style={{ opacity: 0.75 }}>
-          Every Pack Every Box Every Smile
-        </p>
-        <p className="text-xs mt-0.5" style={{ opacity: 0.55 }}>
-          ทุกซอง ทุกกล่อง ทุกความสุข
-        </p>
-        <button
-          onClick={() => window.location.reload()}
-          className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors opacity-70"
-          title="รีเฟรชหน้า"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
+      <div className="lg:hidden bg-[#1E3A5F] relative overflow-hidden shadow-md">
+        <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/5" />
+        <div className="absolute -right-4 top-14 w-20 h-20 rounded-full bg-white/5" />
+        <div className="relative flex items-center gap-4 px-5 pt-5 pb-4">
+          <div className="w-11 h-11 bg-white/10 rounded-2xl border border-white/20 flex items-center justify-center shrink-0">
+            <span className="text-xl font-black text-white">G</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-[15px] font-bold text-white leading-tight">GAP TRADING & NAKAMA</h1>
+            <p className="text-xs text-white/55 mt-0.5">ระบบ KPI การทำงาน</p>
+          </div>
+          <button
+            onClick={() => window.location.reload()}
+            className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-white/10 transition-colors opacity-60 shrink-0"
+            title="รีเฟรชหน้า"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+        <div className="border-t border-white/10 px-5 py-2.5 flex items-center justify-between">
+          <span className="text-xs text-white/55">📅 {formData.date}</span>
+          <span className="text-xs text-white/55">⏱ {formData.time} น.</span>
+        </div>
       </div>
 
       {/* Desktop top bar */}
@@ -896,7 +904,7 @@ export default function Home() {
         )}
 
         {/* Department */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
           <label className="block text-sm font-semibold text-[#374151] mb-3">
             แผนก <span className="text-[#DC2626]">*</span>
           </label>
@@ -932,7 +940,7 @@ export default function Home() {
                         setCodeInput('')
                         setCodeError('')
                       }}
-                      className={`py-1.5 px-2.5 text-xs rounded-lg border-2 font-semibold transition-all ${
+                      className={`py-2 px-3 text-xs rounded-xl border-2 font-semibold transition-all ${
                         formData.department === dept
                           ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
                           : 'bg-white text-[#374151] border-[#E2E8F0] hover:border-[#1E3A5F]'
@@ -1090,7 +1098,7 @@ export default function Home() {
         )}
 
         {/* Date + Time */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
           <div className="grid grid-cols-2 gap-3">
             <InputField label="วันที่" required error={errors.date}>
               <input
@@ -1115,7 +1123,7 @@ export default function Home() {
         </div>
 
         {/* Nickname + Channel */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0] space-y-4">
           <InputField label={(formData.department === 'ไลฟ์สด' || formData.department === 'Creative' || formData.department === 'การตลาด' || formData.department === 'Sales Admin' || formData.department === 'Store Retail' || formData.department === 'สต๊อค&จัดซื้อ' || formData.department === 'แพค' || formData.department === 'บัญชี&การเงิน' || formData.department === 'ธุรการ' || formData.department === 'บุคคล' || formData.department === 'ผู้จัดการไลฟ์สด' || formData.department === 'ผู้จัดการหน้าร้าน') ? 'เลือกชื่อ (สิทธิพิเศษเริ่มใช้ 2570)' : 'ชื่อเล่น'} required error={errors.nickname}>
             {formData.department === 'ไลฟ์สด' ? (
               !pickerOpen && formData.nickname ? (
@@ -1941,7 +1949,7 @@ export default function Home() {
         </div>
 
         {/* Tasks */}
-        {formData.department !== 'ไลฟ์สด' && <div className="bg-white rounded-2xl p-4 shadow-sm">
+        {formData.department !== 'ไลฟ์สด' && <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
           <label className="block text-sm font-semibold text-[#374151] mb-3">
             สิ่งที่ทำวันนี้ <span className="text-[#DC2626]">*</span>
             <span className="text-xs font-normal text-gray-400 ml-2">
@@ -1989,7 +1997,7 @@ export default function Home() {
 
         {/* ไลฟ์สด — checklist */}
         {formData.department === 'ไลฟ์สด' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist 2 ชม.ก่อนขึ้นไลฟ์ <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               {([
@@ -2035,7 +2043,7 @@ export default function Home() {
 
         {/* การตลาด — checklist */}
         {formData.department === 'การตลาด' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               {([
@@ -2061,7 +2069,7 @@ export default function Home() {
         )}
 
         {formData.department === 'ผู้จัดการหน้าร้าน' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               <label className="flex items-center gap-3 cursor-pointer">
@@ -2111,7 +2119,7 @@ export default function Home() {
         )}
 
         {formData.department === 'ผู้จัดการไลฟ์สด' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist รายวัน <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               <label className="flex items-center gap-3 cursor-pointer">
@@ -2218,7 +2226,7 @@ export default function Home() {
 
         {/* ผู้จัดการหน้าร้าน — โพสงานแข่ง Facebook */}
         {formData.department === 'ผู้จัดการหน้าร้าน' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">
               📢 โพสงานแข่ง Facebook
               <span className="ml-2 text-xs font-normal text-gray-400">(ถ้ามี — ไม่บังคับ)</span>
@@ -2435,7 +2443,7 @@ export default function Home() {
 
 
         {formData.department === 'บุคคล' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist รายสัปดาห์ <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               <label className="flex items-center gap-3 cursor-pointer">
@@ -2849,7 +2857,7 @@ export default function Home() {
         )}
         {/* Sales Admin — ยอดขาย */}
         {formData.department === 'Sales Admin' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm space-y-4">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0] space-y-4">
             <p className="text-sm font-bold text-[#1E3A5F]">ข้อมูลการขาย</p>
             <div>
               <label className="block text-xs font-semibold text-[#374151] mb-2">ยอดขายวันนี้</label>
@@ -2870,7 +2878,7 @@ export default function Home() {
 
         {/* Creative — ปุ่มผลิตคอนเทนต์ */}
         {formData.department === 'Creative' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <a
               href="/content-production"
               className="w-full py-2.5 rounded-xl text-sm font-semibold border border-[#1E3A5F] text-[#1E3A5F] bg-white text-center block hover:bg-[#1E3A5F] hover:text-white transition-colors"
@@ -2883,7 +2891,7 @@ export default function Home() {
         {/* Creative Checklist */}
         {formData.department === 'Creative' && (
           <div className="grid grid-cols-2 gap-3 items-start">
-            <div className="bg-white rounded-2xl p-4 shadow-sm">
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
               <p className="text-sm font-semibold text-[#374151] mb-3">Checklist <span className="text-[#DC2626]">*</span></p>
               <div className="space-y-2.5">
                 {[
@@ -2906,7 +2914,7 @@ export default function Home() {
               </div>
               {errors.creativeChecklist && <p className="text-[#DC2626] text-xs mt-2">{errors.creativeChecklist}</p>}
             </div>
-            <div className="bg-white rounded-2xl p-4 shadow-sm">
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
               <p className="text-sm font-semibold text-[#374151] mb-3">Checklist รายเดือน</p>
               <div className="space-y-2.5">
                 <label className="flex items-start gap-2 cursor-pointer">
@@ -2925,7 +2933,7 @@ export default function Home() {
 
         {/* Creative */}
         {formData.department === 'Creative' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-bold text-[#1E3A5F] mb-3">
               ลิ้งคลิปที่ทำเสร็จวันนี้
               <span className="text-xs font-normal text-gray-400 ml-2">
@@ -3081,7 +3089,7 @@ export default function Home() {
         )}
         {/* แพค */}
         {formData.department === 'แพค' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-bold text-[#1E3A5F] mb-3">ยอดการแพควันนี้</p>
             <div>
               <label className="block text-xs font-semibold text-[#374151] mb-2">
@@ -3104,7 +3112,7 @@ export default function Home() {
           </div>
         )}
         {formData.department === 'แพค' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               {([
@@ -3129,7 +3137,7 @@ export default function Home() {
           </div>
         )}
         {formData.department === 'สต๊อค&จัดซื้อ' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               {([
@@ -3170,7 +3178,7 @@ export default function Home() {
           </Link>
         )}
         {formData.department === 'ธุรการ' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <p className="text-sm font-semibold text-[#374151] mb-3">Checklist <span className="text-[#DC2626]">*</span></p>
             <div className="space-y-2.5">
               {([
@@ -3217,7 +3225,7 @@ export default function Home() {
 
         {/* Obstacles — hidden for ไลฟ์สด (handled in custom card above) */}
         {formData.department !== 'ไลฟ์สด' && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#E2E8F0]">
             <label className="block text-sm font-semibold text-[#374151] mb-2">
               อุปสรรคที่เจอวันนี้
               <span className="text-xs font-normal text-gray-400 ml-2">(ไม่บังคับ)</span>
