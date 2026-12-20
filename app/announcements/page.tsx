@@ -136,7 +136,7 @@ export default function AnnouncementsPage() {
   useEffect(() => {
     if (!verified) return
     try {
-      const stored = localStorage.getItem('urgent_promo_read')
+      const stored = localStorage.getItem('urgent_promo_read_v2')
       if (stored) setReadUrgentIds(new Set(JSON.parse(stored)))
     } catch { /* ignore */ }
     try {
@@ -153,11 +153,12 @@ export default function AnnouncementsPage() {
     fetchData()
   }, [verified, fetchData])
 
-  function markUrgentRead(id: string) {
+  function markUrgentRead(id: string, promo: string) {
+    const key = `${id}|${promo}`
     setReadUrgentIds((prev) => {
       const next = new Set(prev)
-      next.add(id)
-      localStorage.setItem('urgent_promo_read', JSON.stringify(Array.from(next)))
+      next.add(key)
+      localStorage.setItem('urgent_promo_read_v2', JSON.stringify(Array.from(next)))
       return next
     })
   }
@@ -282,7 +283,7 @@ export default function AnnouncementsPage() {
     stockItems.filter((i) => i.urgent_promo).map((i) => i.id)
   )
   const unreadUrgentCount = stockItems.filter(
-    (i) => latestUrgentIds.has(i.id) && !readUrgentIds.has(i.id)
+    (i) => latestUrgentIds.has(i.id) && !readUrgentIds.has(`${i.id}|${i.urgent_promo}`)
   ).length
 
   return (
@@ -663,7 +664,7 @@ export default function AnnouncementsPage() {
                           className={`border-t border-[#E2E8F0] cursor-pointer transition-colors ${
                             selectedStockId === item.id
                               ? 'bg-yellow-200 border-l-4 border-l-yellow-500'
-                              : latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id)
+                              : latestUrgentIds.has(item.id) && !readUrgentIds.has(`${item.id}|${item.urgent_promo}`)
                                 ? 'bg-red-50 hover:bg-red-100'
                                 : idx % 2 === 1 ? 'bg-[#FAFBFC] hover:bg-yellow-50' : 'bg-white hover:bg-yellow-50'
                           }`}
@@ -728,15 +729,15 @@ export default function AnnouncementsPage() {
                             {item.urgent_promo ? (
                               <div className="space-y-1.5">
                                 <span className={`inline-block font-semibold text-xs px-2.5 py-1 rounded-lg leading-snug whitespace-pre-wrap ${
-                                  latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id)
+                                  latestUrgentIds.has(item.id) && !readUrgentIds.has(`${item.id}|${item.urgent_promo}`)
                                     ? 'bg-[#DC2626] text-white animate-pulse'
                                     : 'bg-[#DC2626]/10 text-[#DC2626]'
                                 }`}>
                                   {item.urgent_promo}
                                 </span>
-                                {latestUrgentIds.has(item.id) && !readUrgentIds.has(item.id) && (
+                                {latestUrgentIds.has(item.id) && !readUrgentIds.has(`${item.id}|${item.urgent_promo}`) && (
                                   <button
-                                    onClick={() => markUrgentRead(item.id)}
+                                    onClick={() => markUrgentRead(item.id, item.urgent_promo ?? '')}
                                     className="block text-xs bg-[#16A34A] text-white px-3 py-1 rounded-lg font-semibold"
                                   >
                                     ✓ รับทราบ
