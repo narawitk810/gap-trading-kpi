@@ -3335,7 +3335,7 @@ export default function AdminDashboard() {
                                   setUrgentPromoEdits(prev => ({ ...prev, [r.id]: e.target.value }))
                                   setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' }))
                                 }}
-                                className="w-full border border-[#E2E8F0] rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#DC2626] resize-none"
+                                className="w-full border border-[#E2E8F0] rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#DC2626] resize-none overflow-y-auto"
                               />
                               {urgentPromoStatus[r.id] === 'saved' ? (
                                 <span className="text-[10px] text-[#16A34A] font-semibold">✓ บันทึกแล้ว</span>
