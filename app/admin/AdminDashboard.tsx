@@ -3329,17 +3329,16 @@ export default function AdminDashboard() {
                           <td className="px-4 py-3 min-w-[140px]">
                             <div className="flex flex-col items-start gap-1">
                               <textarea
+                                key={`urgent-${r.id}-${r.urgent_promo || ''}`}
                                 rows={5}
-                                value={urgentPromoEdits[r.id] ?? (r.urgent_promo || '')}
-                                onChange={(e) => {
-                                  const lines = e.target.value.split('\n')
+                                defaultValue={r.urgent_promo || ''}
+                                onInput={(e) => {
+                                  const el = e.currentTarget
+                                  const lines = el.value.split('\n')
                                   if (lines.length > 5) {
-                                    const value = lines.slice(0, 5).join('\n')
-                                    e.target.value = value
-                                    setUrgentPromoEdits(prev => ({ ...prev, [r.id]: value }))
-                                  } else {
-                                    setUrgentPromoEdits(prev => ({ ...prev, [r.id]: e.target.value }))
+                                    el.value = lines.slice(0, 5).join('\n')
                                   }
+                                  setUrgentPromoEdits(prev => ({ ...prev, [r.id]: el.value }))
                                   setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' }))
                                 }}
                                 className="w-full border border-[#E2E8F0] rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#DC2626] resize-none overflow-y-auto"
