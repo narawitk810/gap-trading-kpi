@@ -3331,6 +3331,12 @@ export default function AdminDashboard() {
                               <textarea
                                 rows={5}
                                 value={urgentPromoEdits[r.id] ?? (r.urgent_promo || '')}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    const val = urgentPromoEdits[r.id] ?? (r.urgent_promo || '')
+                                    if (val.split('\n').length >= 5) e.preventDefault()
+                                  }
+                                }}
                                 onChange={(e) => {
                                   const lines = e.target.value.split('\n')
                                   const value = lines.length > 5 ? lines.slice(0, 5).join('\n') : e.target.value
