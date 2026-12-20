@@ -3328,21 +3328,32 @@ export default function AdminDashboard() {
                           </td>
                           <td className="px-4 py-3 min-w-[140px]">
                             <div className="flex flex-col items-start gap-1">
-                              <textarea
-                                key={`urgent-${r.id}-${r.urgent_promo || ''}`}
-                                rows={5}
-                                defaultValue={r.urgent_promo || ''}
-                                onInput={(e) => {
-                                  const el = e.currentTarget
-                                  const lines = el.value.split('\n')
-                                  if (lines.length > 5) {
-                                    el.value = lines.slice(0, 5).join('\n')
-                                  }
-                                  setUrgentPromoEdits(prev => ({ ...prev, [r.id]: el.value }))
-                                  setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' }))
-                                }}
-                                className="w-full border border-[#E2E8F0] rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#DC2626] resize-none overflow-y-auto"
-                              />
+                              {(() => {
+                                const saved = r.urgent_promo || ''
+                                const current = urgentPromoEdits[r.id] ?? saved
+                                const lines = current.split('\n')
+                                const lineValues = Array.from({ length: 5 }, (_, i) => lines[i] ?? '')
+                                return (
+                                  <div className="w-full border border-[#E2E8F0] rounded-lg overflow-hidden focus-within:border-[#DC2626] transition-colors">
+                                    {lineValues.map((line, idx) => (
+                                      <div key={idx} className={idx < 4 ? 'border-b border-[#E2E8F0]' : ''}>
+                                        <input
+                                          type="text"
+                                          value={line}
+                                          onChange={(e) => {
+                                            const next = [...lineValues]
+                                            next[idx] = e.target.value
+                                            setUrgentPromoEdits(prev => ({ ...prev, [r.id]: next.join('\n') }))
+                                            setUrgentPromoStatus(prev => ({ ...prev, [r.id]: 'idle' }))
+                                          }}
+                                          placeholder={`บรรทัด ${idx + 1}`}
+                                          className="w-full px-2 py-1.5 text-xs focus:outline-none bg-transparent placeholder-gray-300"
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                )
+                              })()}
                               {urgentPromoStatus[r.id] === 'saved' ? (
                                 <span className="text-[10px] text-[#16A34A] font-semibold">✓ บันทึกแล้ว</span>
                               ) : urgentPromoStatus[r.id] === 'error' ? (
