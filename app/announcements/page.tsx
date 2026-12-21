@@ -142,12 +142,8 @@ export default function AnnouncementsPage() {
     try {
       const raw = localStorage.getItem(DATA_CACHE_KEY)
       if (raw) {
-        const { ann, stock } = JSON.parse(raw)
+        const { ann } = JSON.parse(raw)
         if (Array.isArray(ann)) setAnnouncements(ann)
-        if (Array.isArray(stock)) setStockItems(stock)
-        setLoadingData(false)
-        fetchData(true)
-        return
       }
     } catch { /* ignore */ }
     fetchData()
