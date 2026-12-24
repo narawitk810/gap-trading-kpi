@@ -3188,12 +3188,12 @@ export default function AdminDashboard() {
               ) : (
                 <div className="overflow-x-auto">
                   <div className="min-w-[480px]">
-                    {/* Bar chart */}
-                    <div className="flex items-end gap-1.5 h-44 px-1">
+                    {/* Bar chart — pt-7 reserves space for value labels above bars */}
+                    <div className="relative flex items-end gap-1.5 px-1" style={{ height: '176px', paddingTop: '28px' }}>
                       {last12.map((ym) => {
                         const d = monthMap[ym]
                         const pct = d.cost / maxMonthCost
-                        const barH = Math.max(Math.round(pct * 152), 6)
+                        const barH = Math.max(Math.round(pct * 128), 6)
                         const isCurrentMonth = ym === thisYM
                         const [year, month] = ym.split('-')
                         const label = `${THAI_MONTHS[Number(month) - 1]} ${String(Number(year) + 543).slice(2)}`
@@ -3201,20 +3201,25 @@ export default function AdminDashboard() {
                           ? `${(d.cost / 1_000_000).toFixed(1)}M`
                           : d.cost >= 1_000
                             ? `${Math.round(d.cost / 1_000)}K`
-                            : `${d.cost}`
+                            : String(d.cost)
                         return (
-                          <div key={ym} className="flex-1 flex flex-col items-center group relative">
-                            {/* Value label above bar */}
-                            <p className={`text-[8px] font-semibold mb-0.5 leading-none ${isCurrentMonth ? 'text-[#1E3A5F]' : 'text-gray-400'}`}>{shortVal}</p>
-                            {/* Tooltip on hover */}
-                            <div className="absolute bottom-full mb-8 left-1/2 -translate-x-1/2 bg-[#1E3A5F] text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-lg">
+                          <div key={ym} className="flex-1 flex flex-col items-center group relative" style={{ height: '148px' }}>
+                            {/* Value label — absolute so it always shows inside the padded area */}
+                            <p
+                              className={`absolute text-[8px] font-bold leading-none ${isCurrentMonth ? 'text-[#1E3A5F]' : 'text-gray-500'}`}
+                              style={{ bottom: `${barH + 3}px` }}
+                            >
+                              {shortVal}
+                            </p>
+                            {/* Detail label shown on click (hover on desktop) */}
+                            <div className="absolute left-1/2 -translate-x-1/2 bg-[#1E3A5F] text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-lg" style={{ bottom: `${barH + 20}px` }}>
                               <p className="font-bold">{label}</p>
                               <p>{d.cost.toLocaleString()} ฿</p>
                               <p className="text-white/70">{d.count} รายการ</p>
                             </div>
                             {/* Bar */}
                             <div
-                              className={`w-full rounded-t-md transition-all ${isCurrentMonth ? 'bg-[#1E3A5F]' : 'bg-[#93C5FD] group-hover:bg-[#3B82F6]'}`}
+                              className={`absolute bottom-0 w-full rounded-t-md transition-all ${isCurrentMonth ? 'bg-[#1E3A5F]' : 'bg-[#93C5FD] group-hover:bg-[#3B82F6]'}`}
                               style={{ height: `${barH}px` }}
                             />
                           </div>
@@ -3225,11 +3230,10 @@ export default function AdminDashboard() {
                     <div className="flex gap-1.5 px-1 mt-1 border-t border-[#E2E8F0] pt-1.5">
                       {last12.map((ym) => {
                         const [year, month] = ym.split('-')
-                        const label = `${THAI_MONTHS[Number(month) - 1]}`
                         const isCurrentMonth = ym === thisYM
                         return (
                           <div key={ym} className="flex-1 text-center">
-                            <p className={`text-[9px] leading-tight ${isCurrentMonth ? 'font-bold text-[#1E3A5F]' : 'text-gray-400'}`}>{label}</p>
+                            <p className={`text-[9px] leading-tight ${isCurrentMonth ? 'font-bold text-[#1E3A5F]' : 'text-gray-400'}`}>{THAI_MONTHS[Number(month) - 1]}</p>
                             <p className="text-[8px] text-gray-300">{String(Number(year) + 543).slice(2)}</p>
                           </div>
                         )
