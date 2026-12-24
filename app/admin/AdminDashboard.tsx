@@ -3143,9 +3143,96 @@ export default function AdminDashboard() {
           }
           return true
         })
-        const totalCost = filteredArrivals.reduce((sum, r) => sum + (Number(r.cost) || 0), 0)
+        const totalCost = filteredArrivals.reduce((sum, r) => sum + (Number(r.cost) || 0) * (Number(r.quantity) || 1), 0)
+
+        // Monthly dashboard — group ALL arrivals by YYYY-MM
+        const THAI_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
+        const monthMap: Record<string, { cost: number; count: number }> = {}
+        stockArrivals.forEach((r) => {
+          const ym = r.created_at.slice(0, 7) // "YYYY-MM"
+          if (!monthMap[ym]) monthMap[ym] = { cost: 0, count: 0 }
+          monthMap[ym].cost += (Number(r.cost) || 0) * (Number(r.quantity) || 1)
+          monthMap[ym].count += 1
+        })
+        const sortedMonths = Object.keys(monthMap).sort()
+        const last12 = sortedMonths.slice(-12)
+        const maxMonthCost = Math.max(...last12.map((m) => monthMap[m].cost), 1)
+        const grandTotal = last12.reduce((s, m) => s + monthMap[m].cost, 0)
+        const thisYM = new Date().toISOString().slice(0, 7)
+        const thisMonthCost = monthMap[thisYM]?.cost ?? 0
+
         return (
           <div className="max-w-6xl mx-auto px-4 py-6 space-y-4">
+
+            {/* Monthly Dashboard */}
+            <div className="bg-white rounded-2xl shadow-sm p-5">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-sm font-bold text-[#1E3A5F]">📊 Dashboard การสั่งของรายเดือน</h3>
+                  <p className="text-xs text-gray-400 mt-0.5">ต้นทุนสั่งซื้อ = ราคาทุน × จำนวน</p>
+                </div>
+                <div className="flex items-center gap-4 text-right">
+                  <div>
+                    <p className="text-[10px] text-gray-400">เดือนนี้</p>
+                    <p className="text-sm font-bold text-[#1E3A5F]">{thisMonthCost.toLocaleString()} ฿</p>
+                  </div>
+                  <div className="border-l border-[#E2E8F0] pl-4">
+                    <p className="text-[10px] text-gray-400">รวมทั้งหมด</p>
+                    <p className="text-sm font-bold text-[#16A34A]">{grandTotal.toLocaleString()} ฿</p>
+                  </div>
+                </div>
+              </div>
+
+              {last12.length === 0 ? (
+                <div className="py-8 text-center text-gray-400 text-sm">ยังไม่มีข้อมูล</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <div className="min-w-[480px]">
+                    {/* Bar chart */}
+                    <div className="flex items-end gap-1.5 h-36 px-1">
+                      {last12.map((ym) => {
+                        const d = monthMap[ym]
+                        const pct = d.cost / maxMonthCost
+                        const barH = Math.max(Math.round(pct * 128), 4)
+                        const isCurrentMonth = ym === thisYM
+                        const [year, month] = ym.split('-')
+                        const label = `${THAI_MONTHS[Number(month) - 1]} ${String(Number(year) + 543).slice(2)}`
+                        return (
+                          <div key={ym} className="flex-1 flex flex-col items-center gap-1 group relative">
+                            {/* Tooltip */}
+                            <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-[#1E3A5F] text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-lg">
+                              <p className="font-bold">{label}</p>
+                              <p>{d.cost.toLocaleString()} ฿</p>
+                              <p className="text-white/70">{d.count} รายการ</p>
+                            </div>
+                            {/* Bar */}
+                            <div
+                              className={`w-full rounded-t-md transition-all ${isCurrentMonth ? 'bg-[#1E3A5F]' : 'bg-[#1E3A5F]/30 group-hover:bg-[#1E3A5F]/60'}`}
+                              style={{ height: `${barH}px` }}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                    {/* X-axis labels */}
+                    <div className="flex gap-1.5 px-1 mt-1 border-t border-[#E2E8F0] pt-1.5">
+                      {last12.map((ym) => {
+                        const [year, month] = ym.split('-')
+                        const label = `${THAI_MONTHS[Number(month) - 1]}`
+                        const isCurrentMonth = ym === thisYM
+                        return (
+                          <div key={ym} className="flex-1 text-center">
+                            <p className={`text-[9px] leading-tight ${isCurrentMonth ? 'font-bold text-[#1E3A5F]' : 'text-gray-400'}`}>{label}</p>
+                            <p className="text-[8px] text-gray-300">{String(Number(year) + 543).slice(2)}</p>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Filters + Summary */}
             <div className="bg-white rounded-2xl shadow-sm px-5 py-4 flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2 text-sm text-[#374151]">
