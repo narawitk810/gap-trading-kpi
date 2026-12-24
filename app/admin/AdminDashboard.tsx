@@ -3189,25 +3189,32 @@ export default function AdminDashboard() {
                 <div className="overflow-x-auto">
                   <div className="min-w-[480px]">
                     {/* Bar chart */}
-                    <div className="flex items-end gap-1.5 h-36 px-1">
+                    <div className="flex items-end gap-1.5 h-44 px-1">
                       {last12.map((ym) => {
                         const d = monthMap[ym]
                         const pct = d.cost / maxMonthCost
-                        const barH = Math.max(Math.round(pct * 128), 4)
+                        const barH = Math.max(Math.round(pct * 152), 6)
                         const isCurrentMonth = ym === thisYM
                         const [year, month] = ym.split('-')
                         const label = `${THAI_MONTHS[Number(month) - 1]} ${String(Number(year) + 543).slice(2)}`
+                        const shortVal = d.cost >= 1_000_000
+                          ? `${(d.cost / 1_000_000).toFixed(1)}M`
+                          : d.cost >= 1_000
+                            ? `${Math.round(d.cost / 1_000)}K`
+                            : `${d.cost}`
                         return (
-                          <div key={ym} className="flex-1 flex flex-col items-center gap-1 group relative">
-                            {/* Tooltip */}
-                            <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-[#1E3A5F] text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-lg">
+                          <div key={ym} className="flex-1 flex flex-col items-center group relative">
+                            {/* Value label above bar */}
+                            <p className={`text-[8px] font-semibold mb-0.5 leading-none ${isCurrentMonth ? 'text-[#1E3A5F]' : 'text-gray-400'}`}>{shortVal}</p>
+                            {/* Tooltip on hover */}
+                            <div className="absolute bottom-full mb-8 left-1/2 -translate-x-1/2 bg-[#1E3A5F] text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-lg">
                               <p className="font-bold">{label}</p>
                               <p>{d.cost.toLocaleString()} ฿</p>
                               <p className="text-white/70">{d.count} รายการ</p>
                             </div>
                             {/* Bar */}
                             <div
-                              className={`w-full rounded-t-md transition-all ${isCurrentMonth ? 'bg-[#1E3A5F]' : 'bg-[#1E3A5F]/30 group-hover:bg-[#1E3A5F]/60'}`}
+                              className={`w-full rounded-t-md transition-all ${isCurrentMonth ? 'bg-[#1E3A5F]' : 'bg-[#93C5FD] group-hover:bg-[#3B82F6]'}`}
                               style={{ height: `${barH}px` }}
                             />
                           </div>
