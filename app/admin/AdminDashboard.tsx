@@ -3211,12 +3211,6 @@ export default function AdminDashboard() {
                             >
                               {shortVal}
                             </p>
-                            {/* Detail label shown on click (hover on desktop) */}
-                            <div className="absolute left-1/2 -translate-x-1/2 bg-[#1E3A5F] text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-lg" style={{ bottom: `${barH + 20}px` }}>
-                              <p className="font-bold">{label}</p>
-                              <p>{d.cost.toLocaleString()} ฿</p>
-                              <p className="text-white/70">{d.count} รายการ</p>
-                            </div>
                             {/* Bar */}
                             <div
                               className={`absolute bottom-0 w-full rounded-t-md transition-all ${isCurrentMonth ? 'bg-[#1E3A5F]' : 'bg-[#93C5FD] group-hover:bg-[#3B82F6]'}`}
