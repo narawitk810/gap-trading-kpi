@@ -3143,7 +3143,9 @@ export default function AdminDashboard() {
           }
           return true
         })
-        const totalCost = filteredArrivals.reduce((sum, r) => sum + (Number(r.cost) || 0) * (Number(r.quantity) || 1), 0)
+        // parseInt handles "10 กล่อง" → 10 correctly (Number() would give NaN)
+        const parseQty = (q: string) => Math.max(parseInt(q, 10) || 0, 0)
+        const totalCost = Math.round(filteredArrivals.reduce((sum, r) => sum + (parseFloat(r.cost) || 0) * parseQty(r.quantity), 0))
 
         // Monthly dashboard — group ALL arrivals by YYYY-MM
         const THAI_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -3151,7 +3153,7 @@ export default function AdminDashboard() {
         stockArrivals.forEach((r) => {
           const ym = r.created_at.slice(0, 7) // "YYYY-MM"
           if (!monthMap[ym]) monthMap[ym] = { cost: 0, count: 0 }
-          monthMap[ym].cost += (Number(r.cost) || 0) * (Number(r.quantity) || 1)
+          monthMap[ym].cost += Math.round((parseFloat(r.cost) || 0) * parseQty(r.quantity))
           monthMap[ym].count += 1
         })
         const sortedMonths = Object.keys(monthMap).sort()
